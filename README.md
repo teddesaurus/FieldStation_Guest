@@ -1,6 +1,10 @@
-# FieldStation — A first visit (v0.31)
+# FieldStation — A first visit (v0.32)
 
 Welcome. This place is still waiting for its first inhabitant. You are invited to look around a new local copy of its world, with the landscape, cottage, workshop and small lives already in place. There is no prescribed tour or task. This edition restores luminous, picture-book color to the same living landscape, with hand-painted clouds, turquoise water, warm sunlight, and a richly framed naturalist’s notebook.
+
+## Browser visit
+
+The static guest site is prepared for GitHub Pages on the guest repository’s gh-pages branch. Once Pages is enabled, a modern WebAssembly-capable browser runs the actual ecology, locally in a worker; the pinned Python runtime is downloaded on the first visit. No Python installation is needed for that edition. The download below remains the offline local edition.
 
 ## Start here
 

@@ -41,7 +41,7 @@ const LandscapeArt=(()=>{
  }
  const litCache=new Map();let lastLight='',artRevision=0;
  const paintings=new Map(),groundKinds=['fern','grass','sedge','clover','goldenrod','forb'];
- const artFiles=[...['spring','summer','autumn','winter'].flatMap(s=>[['oak:'+s,'oak-'+s+'.webp'],['oak-tall:'+s,'oak-tall-'+s+'.webp']]),...groundKinds.map(k=>[k,k+'-painted.webp']),['cloud','cumulus-wonder.webp'],['pigment','ground-pigment-wonder.webp']];
+ const artFiles=[...['spring','summer','autumn','winter'].flatMap(s=>[['oak:'+s,'oak-'+s+'.webp'],['oak-tall:'+s,'oak-tall-'+s+'.webp']]),...groundKinds.map(k=>[k,k+'-painted.webp']),...['spring','tall','autumn','winter'].map(s=>['story:'+s,'oak-story-'+s+'.webp']),...['fern','grass','goldenrod','clover'].map(k=>['story:'+k,k+'-story.webp']),['cloud','cumulus-wonder.webp'],['pigment','ground-pigment-wonder.webp']];
  // The fixed source URLs contain no world identifiers or visitor-specific data.
  const ready=Promise.all(artFiles.map(([key,file])=>new Promise(resolve=>{
   if(typeof Image==='undefined'){resolve();return;}
@@ -53,13 +53,15 @@ const LandscapeArt=(()=>{
   // retains the procedural seasonal treatment rather than inventing blooms.
   if(!tree&&season!=='spring'&&season!=='summer')return null;
   const tall=tree&&variant>=2&&paintings.has('oak-tall:'+season);
-  const img=paintings.get(tree?(tall?'oak-tall:':'oak:')+season:kind)|| (tree?paintings.get('oak:'+season):null);if(!img)return null;
+  const story=paintings.get('story:'+(tree?((season==='spring'||season==='summer')?(tall?'tall':'spring'):season):kind));
+  const img=story||paintings.get(tree?(tall?'oak-tall:':'oak:')+season:kind)|| (tree?paintings.get('oak:'+season):null);if(!img)return null;
   const c=surface(tree?560:180,tree?520:180),g=c.getContext('2d');
   const scale=Math.min((c.width-4)/img.naturalWidth,(c.height-5)/img.naturalHeight);
-  const width=img.naturalWidth*scale*(.91+variant*.027),height=img.naturalHeight*scale;
+  const width=img.naturalWidth*scale*(.91+variant*.027)*(story&&tall&&['autumn','winter'].includes(season)?.78:1),height=img.naturalHeight*scale;
   // Vary the crown width slightly and retain the invariant ground anchor.
   g.imageSmoothingQuality='high';
-  const anchor=tall?({spring:.464,summer:.481,autumn:.453,winter:.485}[season]??.47):.5;
+  const anchor=story?.5:tall?({spring:.464,summer:.481,autumn:.453,winter:.485}[season]??.47):.5;
+  if(story&&tree&&season==='summer')g.filter='brightness(.89) saturate(1.12) hue-rotate(7deg)';
   g.drawImage(img,c.width/2-width*anchor,c.height-height-2,width,height);return c;
  }
  function cel(season,kind,seed){const v=((seed%4)+4)%4,key=`${season}:${kind}:${v}`;
