@@ -64,3 +64,24 @@ button{font:14px system-ui;color:var(--green);background:var(--paper);border:1px
 @media(max-width:720px){header{padding-top:22px}.spread{grid-template-columns:1fr;gap:10px;border:0;box-shadow:none}.paper:first-child,.paper:last-child{border:1px solid var(--line);border-radius:4px;background-image:none;box-shadow:0 5px 13px #4a402b18}.grid{grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px}.paper{padding:22px}.page-turns{margin-top:10px}}
 @media(max-width:480px){.catalog-controls{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.catalog-controls .search{grid-column:1/-1}.filter{width:100%;font-size:12px}.page-turns{gap:6px}.page-turn{padding:9px 6px}.page-turn strong{font-size:16px}.page-index,.page-end,.turn-label{font-size:11px}.stats{gap:7px}.stats .meta{font-size:11px}.card{padding:9px 11px 12px}}
 @media(prefers-reduced-motion:reduce){.card{transition:none}}
+
+/* v0.31 — an illuminated field folio. The artwork keeps its reference-study
+   status; neither the decorative binding nor pigment treatment adds records. */
+:root{--ink:#303e35;--muted:#596852;--green:#28634f;--line:#d6bf91;--paper:#fff8e5;--wash:#f2e7c9;--gold:#af8143}
+body{background:radial-gradient(ellipse at 8% 0%,#fbebbd 0,transparent 56%),radial-gradient(ellipse at 100% 65%,#b5cbb0 0,transparent 76%),#d9d6b5}
+header{position:relative;background:linear-gradient(100deg,#fff7de 0%,#fff9e8 64%,#e3edcc 100%);border:1px solid #b5aa77;border-radius:4px 16px 4px 4px;margin:18px auto 24px;box-shadow:0 9px 24px #334c3430,inset 0 0 0 5px #fcf4d9;overflow:hidden;isolation:isolate;padding-top:24px;padding-bottom:28px;max-width:1150px;width:calc(100% - 32px)}
+header::after{content:"";position:absolute;z-index:-1;inset:7px 15px 7px auto;width:clamp(100px,23%,250px);background:url('/species-plates/fern-study.webp') right center / contain no-repeat;mix-blend-mode:multiply;opacity:.83;mask-image:linear-gradient(90deg,transparent,#000 26%);pointer-events:none}
+header nav{margin-bottom:21px;position:relative}header h1{color:#244f44;max-width:76%;text-shadow:0 1px #fff}
+header .intro{color:#536b4f;max-width:74%}header #status{border-color:#b7b38c;background:#fff9e8c2;position:relative}
+.card{padding:12px 13px 15px;background:linear-gradient(145deg,#fffcee,#f6ecd1);border:1px solid #bbae7c;border-radius:5px 9px 5px 5px;box-shadow:0 4px 12px #425d3324,inset 0 0 0 3px #fff8e1}
+.card:hover{border-color:#5b886f;background:#fffce9;box-shadow:0 7px 16px #375a3b30}
+.card .plate{filter:saturate(1.17) contrast(1.025);padding:5px;background:radial-gradient(ellipse,#fff9e5,#f6e9c8);border:1px solid #ddc99e;border-radius:3px 6px 3px 3px}
+.card h3{color:#295b48}.card .taxon{color:#736546}.tag{color:#3b6d59;border-color:#deca9c}
+.spread{border:1px solid #a99864;border-radius:8px;box-shadow:0 14px 34px #3e513140,0 3px 0 #c8b37e,0 6px 0 #e4cf9e,0 8px 0 #a28b54;background:#f4e5bd}
+.paper:first-child{background-image:linear-gradient(90deg,transparent 89%,#8b744215 98%,#8b744238),radial-gradient(ellipse at 12% 4%,#fffdf2,transparent 70%)}
+.paper:last-child{background-image:linear-gradient(90deg,#8b74422e,#8b74420a 3%,transparent 9%),radial-gradient(ellipse at 85% 8%,#fffdf2,transparent 75%)}
+.plate-figure{padding:12px 12px 16px;background:radial-gradient(ellipse,#fffdf0,#f7ebcd);border:1px solid #d9bf87;border-radius:3px 8px 3px 3px;box-shadow:inset 0 0 0 4px #fff8df}
+.plate-figure .plate{filter:saturate(1.16) contrast(1.03)}
+.note{background:linear-gradient(100deg,#e2ecd0,#f1efcd);border-left:3px solid #6a9c69}.stats strong{color:#25644e}.habitat-bar{background:linear-gradient(90deg,#acd579,#438d77)}.stage-current{background:#d9edcf;border-color:#8ebc8b;color:#285944}
+.search,.filter,.page-turn{background:#fff9e9;border-color:#b1b690}.page-turn:hover{background:#f0f2d7}.page-turn strong{color:#34674e}
+@media(max-width:720px){header::after{opacity:.36;width:36%}header h1{max-width:95%}header .intro{max-width:95%}.spread{box-shadow:none;background:transparent;border:0}.paper:first-child,.paper:last-child{background:#fff8e5;border:1px solid #d6bf91}}

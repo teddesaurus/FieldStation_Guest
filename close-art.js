@@ -15,17 +15,24 @@ const key=o=>({oak:o.stage==='adult'?'tree':'seedling',oyster_fungus:'fungus',ea
 function sprite(c,im,x,y,w,angle=0,alpha=1,shadow=true,flatten=1){
  if(!im||!im.width||!im.height)return;
  const h=w*im.height/im.width;
- c.save();c.translate(x,y);c.scale(1,flatten);c.rotate(angle);c.globalAlpha=alpha;
+ c.save();c.translate(x,y);c.scale(1,flatten);c.rotate(angle);c.globalAlpha=alpha;c.filter="saturate(1.20) contrast(1.04)";
  if(shadow){c.shadowColor='rgba(32,25,14,.34)';c.shadowBlur=7;c.shadowOffsetY=4;}
  c.drawImage(im,-w/2,-h,w,h);
  c.restore();
 }
 function draw(c,s,A,t=0){
  const W=1280,H=800,water=s.surface==='water',o=s.conditions,night=s.period==='night',twilight=['dawn','dusk'].includes(s.period);
- c.clearRect(0,0,W,H);c.fillStyle=water?'#526f6e':'#776451';c.fillRect(0,0,W,H);
- const bg=A[water?'bank':'floor'];if(bg&&bg.width)c.drawImage(bg,0,0,W,H);
+ c.clearRect(0,0,W,H);c.fillStyle=water?'#397d91':'#7e654d';c.fillRect(0,0,W,H);
+ const bg=A[water?'bank':'floor'];if(bg&&bg.width){c.save();c.filter=water?'saturate(1.42) contrast(1.05)':'saturate(1.25) contrast(1.045)';c.drawImage(bg,0,0,W,H);c.restore();}
  // Reflect actual moisture; the painted backdrop is always a generic surface.
  c.fillStyle=water?'rgba(87,83,41,'+(1-clamp(o.clarity))*.34+')':'rgba(44,51,34,'+clamp((o.relative_moisture-.3)*.24,0,.24)+')';c.fillRect(0,0,W,H);
+ // A painter's reflected sky and scattered light pools, not observations of new organisms.
+ if(!night&&!twilight&&o.rain_mm<=0){
+  const brightness=clamp(o.relative_light)*.27;c.save();c.globalCompositeOperation='screen';
+  for(let i=0;i<7;i++){const x=hash(s.site+'glowx'+i)*W,y=hash('glowy'+i)*(water?540:700),r=110+hash('glowr'+i)*230;
+   const light=c.createRadialGradient(x,y,1,x,y,r);light.addColorStop(0,water?`rgba(82,207,195,${brightness*.73})`:`rgba(255,218,130,${brightness})`);light.addColorStop(1,'rgba(255,218,130,0)');c.fillStyle=light;c.fillRect(x-r,y-r,r*2,r*2);}
+  c.restore();
+ }
  // Fixed visual substrate, limited by habitat-level litter (not a leaf census).
  if(!water&&s.litter_mass>0){
   const n=Math.min(22,Math.max(1,Math.round(10+s.litter_mass*7)));
@@ -67,20 +74,20 @@ function draw(c,s,A,t=0){
   const rain=o.rain_mm>0;c.save();c.lineWidth=1.3;
   for(let i=0;i<(rain?35:8);i++){
    const x=hash('ripx'+i)*W,y=45+hash('ripy'+i)*490,ph=(hash('ripp'+i)+(t? t/(rain?1800:6000):0))%1;
-   c.globalAlpha=(1-ph)*(rain?.32:.15);c.strokeStyle='#d5e6d7';
+   c.globalAlpha=(1-ph)*(rain?.32:.23);c.strokeStyle='#e7ffdd';
    c.beginPath();c.ellipse(x,y,5+ph*(rain?39:65),2+ph*11,0,0,Math.PI*2);c.stroke();
   }c.restore();
  }
  // Sky light is applied over all layers. Dawn twilight and moonlight remain legible, not false detections.
  if(!night&&!twilight){c.fillStyle='rgba(33,53,37,'+clamp((.55-o.relative_light)*.18,0,.10)+')';c.fillRect(0,0,W,H);}
- if(twilight){c.fillStyle=s.period==='dawn'?'rgba(225,164,107,.19)':'rgba(168,108,97,.23)';c.fillRect(0,0,W,H);c.fillStyle='rgba(29,43,64,.22)';c.fillRect(0,0,W,H);}
- if(night){const moon=o.moon_altitude>0?o.moon_illuminated:0;c.fillStyle='rgba(12,24,48,'+(.84-clamp(moon)*.21)+')';c.fillRect(0,0,W,H);}
+ if(twilight){c.fillStyle=s.period==='dawn'?'rgba(252,176,111,.23)':'rgba(183,108,155,.23)';c.fillRect(0,0,W,H);c.fillStyle='rgba(43,43,99,.23)';c.fillRect(0,0,W,H);}
+ if(night){const moon=o.moon_altitude>0?o.moon_illuminated:0;c.fillStyle='rgba(18,25,68,'+(.84-clamp(moon)*.21)+')';c.fillRect(0,0,W,H);}
  if(s.period==='dawn'&&o.relative_moisture>.6){const haze=c.createLinearGradient(0,0,0,430);haze.addColorStop(0,'rgba(220,220,199,.20)');haze.addColorStop(1,'rgba(220,220,199,0)');c.fillStyle=haze;c.fillRect(0,0,W,H);}
  if(o.rain_mm>0){c.fillStyle='rgba(68,86,91,.12)';c.fillRect(0,0,W,H);c.save();c.strokeStyle='rgba(216,229,225,.22)';c.lineWidth=1;
   for(let i=0;i<85;i++){const x=hash('rainx'+i)*W,y=(hash('rainy'+i)*H+(t?t*.23:0))%H;c.beginPath();c.moveTo(x,y);c.lineTo(x-5,y+27);c.stroke()}c.restore();
  }
  // Edge lighting, not a measured fog layer.
- const vignette=c.createRadialGradient(640,385,230,640,385,780);vignette.addColorStop(0,'rgba(15,20,15,0)');vignette.addColorStop(1,night?'rgba(7,12,21,.48)':'rgba(37,32,24,.31)');c.fillStyle=vignette;c.fillRect(0,0,W,H);
+ const vignette=c.createRadialGradient(640,385,230,640,385,780);vignette.addColorStop(0,'rgba(15,20,15,0)');vignette.addColorStop(1,night?'rgba(7,12,21,.48)':'rgba(37,36,65,.24)');c.fillStyle=vignette;c.fillRect(0,0,W,H);
 }
 g.CloseArt={paths,draw};if(typeof module!=='undefined')module.exports=g.CloseArt;
 })(typeof globalThis==='undefined'?this:globalThis);

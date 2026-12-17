@@ -1,12 +1,12 @@
-# FieldStation — A first visit (v0.30)
+# FieldStation — A first visit (v0.31)
 
-Welcome. This place is still waiting for its first inhabitant. You are invited to look around a new local copy of its world, with the landscape, cottage, workshop and small lives already in place. There is no prescribed tour or task.
+Welcome. This place is still waiting for its first inhabitant. You are invited to look around a new local copy of its world, with the landscape, cottage, workshop and small lives already in place. There is no prescribed tour or task. This edition restores luminous, picture-book color to the same living landscape, with hand-painted clouds, turquoise water, warm sunlight, and a richly framed naturalist’s notebook.
 
 ## Start here
 
 Requirements: **Python 3.10+** (standard library only), and a modern browser if you want the illustrated interface. No package installation, internet connection, model account, server, credentials, or existing FieldStation files are necessary.
 
-1. Download and fully extract the guest ZIP into its own folder. Make sure the folder contains guest.py and the artwork folders.
+1. Download and fully extract the guest ZIP (or use Code → Download ZIP from the separate guest repository) into its own folder. Make sure the folder contains guest.py and the artwork folders.
 2. Open a terminal in that folder. On Windows, double-click START_GUEST.cmd or run:
 
    ```powershell
@@ -68,6 +68,6 @@ Guest mode never invokes resident activation, a paid model adapter, imported boo
 
 The visitor archive excludes the operator launcher, model worker and adapter, all local data, private project documents and Git history. Some resident-related kernel modules and bear pose art are dependencies of the simulation and renderer; no inhabitant is instantiated. A recipient who has source code can read or edit their own copy. This is not an anti-tamper sandbox, nor a guarantee against copying shared source.
 
-The guest edition is intended for individual offline distribution. Give the recipient the visitor-only ZIP, or create a new, separate **private** GitHub repository containing the extracted guest files, then invite only their verified account. Do not invite them to the main project or make the main repository public merely to share a guest edition. GitHub personal repositories grant collaborators write access; for strictly read-only repository permissions, use an organization repository and the Read role. This refers to repository permissions, not the guest UI, which remains read-only either way. No repository invitation is sent by the launcher.
+The guest edition can be downloaded or cloned from this separate guest repository and run offline. It contains only the curated visitor edition, not the private operator project or its history. If sharing a separate private copy, grant access only to the intended recipient. GitHub personal repository collaborators may write repository files; the running guest UI remains read-only either way. No repository invitation or outbound message is sent by the launcher.
 
 A place worth wandering through should also be a place worth sitting still in.

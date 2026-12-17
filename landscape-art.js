@@ -5,7 +5,7 @@
    Procedural cels are retained as offline fallbacks and for dormant ground flora. */
 const LandscapeArt=(()=>{
  const cache=new Map(),TAU=Math.PI*2;
- const palettes={spring:[[48,78,49],[78,115,58],[118,151,73],[181,190,104]],summer:[[39,70,44],[65,101,48],[108,137,63],[166,175,89]],autumn:[[80,70,43],[137,91,44],[184,132,55],[228,183,91]],winter:[[61,67,60],[92,98,81],[132,139,121],[171,173,155]]};
+ const palettes={spring:[[28,83,67],[49,128,63],[99,170,66],[207,218,103]],summer:[[19,70,63],[38,111,59],[95,157,56],[189,202,77]],autumn:[[100,59,62],[169,80,43],[216,128,49],[255,205,101]],winter:[[64,72,104],[104,116,145],[153,170,178],[218,221,207]]};
  function rng(seed){return()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;}}
  function color(c,n=0,a=1){return `rgba(${c.map(v=>Math.max(0,Math.min(255,Math.round(v+n)))).join(',')},${a})`;}
  function surface(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return c;}
@@ -41,7 +41,7 @@ const LandscapeArt=(()=>{
  }
  const litCache=new Map();let lastLight='',artRevision=0;
  const paintings=new Map(),groundKinds=['fern','grass','sedge','clover','goldenrod','forb'];
- const artFiles=[...['spring','summer','autumn','winter'].flatMap(s=>[['oak:'+s,'oak-'+s+'.webp'],['oak-tall:'+s,'oak-tall-'+s+'.webp']]),...groundKinds.map(k=>[k,k+'-painted.webp'])];
+ const artFiles=[...['spring','summer','autumn','winter'].flatMap(s=>[['oak:'+s,'oak-'+s+'.webp'],['oak-tall:'+s,'oak-tall-'+s+'.webp']]),...groundKinds.map(k=>[k,k+'-painted.webp']),['cloud','cumulus-wonder.webp'],['pigment','ground-pigment-wonder.webp']];
  // The fixed source URLs contain no world identifiers or visitor-specific data.
  const ready=Promise.all(artFiles.map(([key,file])=>new Promise(resolve=>{
   if(typeof Image==='undefined'){resolve();return;}
@@ -66,8 +66,8 @@ const LandscapeArt=(()=>{
   if(!cache.has(key))cache.set(key,paintedCel(season,kind,v)||(kind==='oak'?oak(season,v):plant(season,kind,v)));return cache.get(key);
  }
  function draw(g,season,kind,x,y,k,seed,atmos,depth=0){const c=cel(season,kind,seed),w=k*c.width/c.height;
-  const lightKey=[season,atmos.light,atmos.day,atmos.haze.join(',')].join(':');if(lastLight!==lightKey){litCache.clear();lastLight=lightKey;}
-  const d=Math.round(Math.max(0,Math.min(1,depth))*4)/4,key=[kind,seed%4,d].join(':');if(!litCache.has(key)){const t=surface(c.width,c.height),q=t.getContext('2d');q.filter=`brightness(${.42+.58*atmos.light}) saturate(${.68+.32*atmos.day})`;q.drawImage(c,0,0);q.filter='none';if(d){q.globalCompositeOperation='source-atop';q.fillStyle=color(atmos.haze,0,d*.40);q.fillRect(0,0,t.width,t.height);}litCache.set(key,t);}
+  const lightKey=[season,atmos.light,atmos.day,atmos.rain,atmos.haze.join(',')].join(':');if(lastLight!==lightKey){litCache.clear();lastLight=lightKey;}
+  const d=Math.round(Math.max(0,Math.min(1,depth))*4)/4,key=[kind,seed%4,d].join(':');if(!litCache.has(key)){const t=surface(c.width,c.height),q=t.getContext('2d');q.filter=`brightness(${.40+.66*atmos.light}) saturate(${.83+.49*atmos.day})`;q.drawImage(c,0,0);q.filter='none';q.globalCompositeOperation='source-atop';let wash=q.createLinearGradient(0,0,t.width*.75,t.height);wash.addColorStop(0,`rgba(255,231,138,${.17*atmos.day*(1-atmos.rain)})`);wash.addColorStop(.55,'rgba(170,219,142,0)');wash.addColorStop(1,`rgba(37,75,114,${.21*(.5+.5*atmos.day)})`);q.fillStyle=wash;q.fillRect(0,0,t.width,t.height);if(d){q.fillStyle=color(atmos.haze,0,d*.48);q.fillRect(0,0,t.width,t.height);}litCache.set(key,t);}
   g.save();g.translate(x,y);if(seed%2)g.scale(-1,1);g.drawImage(litCache.get(key),-w/2,-k,w,k);g.restore();}
 
  // Architecture uses one common ground anchor. The cel has no mutable vegetation,
@@ -104,7 +104,7 @@ const LandscapeArt=(()=>{
   }else{
    // Plaster and timber walls; each plane has an independent pigment wash.
    paint(side,grad(R,E,R+D,B,[[0,cottage?'#b8aa87':'#92714a'],[1,cottage?'#8f8068':'#69533e']]));
-   paint(front,grad(L,P,R,B,[[0,cottage?'#ead8ae':'#c39b69'],[.58,cottage?'#d6bc92':'#a88053'],[1,cottage?'#bca487':'#8e6947']]));
+   paint(front,grad(L,P,R,B,[[0,cottage?'#fff0c5':'#d4a170'],[.58,cottage?'#efcb97':'#b38158'],[1,cottage?'#c9a887':'#8e634d']]));
    texture(front,L,P,R-L,B-P,3300,['rgba(255,242,209,.10)','rgba(95,76,52,.055)','rgba(177,132,88,.055)']);
    texture(side,R,E-U,D,B-E+U,750,['rgba(255,242,209,.08)','rgba(80,66,48,.08)']);
    if(!cottage){g.save();g.clip(front);for(let x=L+15;x<R;x+=19){line([x,P],[x,B],'rgba(76,54,35,.24)',1.4);line([x+2,P],[x+2,B],'rgba(255,218,157,.17)',1);for(let i=0;i<9;i++){let y=P+r()*(B-P);line([x+4,y],[x+5,y+8+r()*18],'rgba(78,52,31,.15)',.7);}}g.restore();}
@@ -118,27 +118,39 @@ const LandscapeArt=(()=>{
    if(cottage){const x=R-35,y=P-29;rect(x,y,42,125,'#8a715e');paint(poly([[x+42,y],[x+55,y-8],[x+55,y+109],[x+42,y+125]]),'#68594b');for(let yy=y+10;yy<y+125;yy+=15){line([x,yy],[x+42,yy],'#665b4d',1.3);line([x+(yy%2?15:28),yy],[x+(yy%2?15:28),yy+14],'#706353',1);}rect(x-5,y-7,52,9,'#aa9480');}
    // A pitched side roof, with visible overlapping rows and a distinct fascia.
    const rp=poly([[C-3,P-9],[C+D+4,P-U-10],[R+D+18,E-U+3],[R+20,E+8]]);
-   paint(rp,grad(C,P,R+D,E,[[0,cottage?'#b29a59':'#9c9480'],[.55,cottage?'#92763d':'#777569'],[1,cottage?'#615034':'#484c43']]));
+   paint(rp,grad(C,P,R+D,E,[[0,cottage?'#d7a958':'#9d98b4'],[.55,cottage?'#ac793c':'#737d9b'],[1,cottage?'#78523f':'#414a74']]));
    g.save();g.clip(rp);
    if(cottage){for(let i=0;i<3000;i++){let x=C-10+r()*(R+D-C+30),y=P-U-15+r()*(E-P+U+30),l=4+r()*14;line([x,y],[x+l*.85,y+l],color([162,139,77],(r()-.5)*45,.32),.65+r()*1.5);}}
    else{for(let j=0;j<19;j++){const t=j/19,ax=C+(R-C+20)*t,ay=P+(E-P+8)*t;line([ax,ay],[ax+D,ay-U],'rgba(48,47,38,.33)',2);for(let k=0;k<6;k++){let u=(k+(j%2)*.5)/6;line([ax+D*u,ay-U*u],[ax+D*u+11,ay-U*u+10],'rgba(220,205,169,.2)',.9);}}}g.restore();
    timber([L-18,E+8],[C,P-9],13);timber([C,P-9],[R+20,E+8],13);line([C,P-11],[C+D+4,P-U-10],cottage?'#d2b678':'#b5a68e',6);line([R+20,E+8],[R+D+18,E-U+3],'#544a35',9);
    // Window frames, inset glazing, individual highlights and sill.
-   function window(x,y,w,h){rect(x-5,y-5,w+10,h+10,'#67513a');rect(x,y,w,h,grad(x,y,x+w,y+h,[[0,'#b7d3c8'],[.45,'#82aaa5'],[1,'#567d79']]));paint(poly([[x+4,y+3],[x+w*.6,y+3],[x+4,y+h*.7]]),'rgba(245,246,218,.24)');rect(x+w*.5-2,y,4,h,'#cbb38a');rect(x,y+h*.5-2,w,4,'#cbb38a');line([x-8,y+h+5],[x+w+8,y+h+5],'#a98455',7);}
+   function window(x,y,w,h){rect(x-5,y-5,w+10,h+10,'#67513a');rect(x,y,w,h,grad(x,y,x+w,y+h,[[0,'#d1f4df'],[.45,'#74cbbb'],[1,'#39737d']]));paint(poly([[x+4,y+3],[x+w*.6,y+3],[x+4,y+h*.7]]),'rgba(245,246,218,.24)');rect(x+w*.5-2,y,4,h,'#cbb38a');rect(x,y+h*.5-2,w,4,'#cbb38a');line([x-8,y+h+5],[x+w+8,y+h+5],'#a98455',7);}
    if(cottage){window(C-21,P+93,42,56);window(L+47,E+52,66,81);window(R-112,E+52,66,81);}else{window(L+44,E+55,64,75);window(R-106,E+55,64,75);}
-   const dw=cottage?67:86,dx=C-dw/2,dy=B-128;const door=new Path2D();door.moveTo(dx,B);door.lineTo(dx,dy+18);door.quadraticCurveTo(C,dy-15,dx+dw,dy+18);door.lineTo(dx+dw,B);door.closePath();paint(door,grad(dx,dy,dx+dw,B,[[0,cottage?'#77926b':'#ac855b'],[1,cottage?'#4f6c52':'#715339']]));g.save();g.clip(door);for(let x=dx+7;x<dx+dw;x+=10){line([x,dy],[x,B],'rgba(46,59,42,.23)',1.2);line([x+2,dy],[x+2,B],'rgba(224,224,174,.12)',1);}g.restore();g.strokeStyle='#65523a';g.lineWidth=5;g.stroke(door);dab(g,dx+dw-12,B-64,3.5,3.5,0,'#d6bd76');
+   const dw=cottage?67:86,dx=C-dw/2,dy=B-128;const door=new Path2D();door.moveTo(dx,B);door.lineTo(dx,dy+18);door.quadraticCurveTo(C,dy-15,dx+dw,dy+18);door.lineTo(dx+dw,B);door.closePath();paint(door,grad(dx,dy,dx+dw,B,[[0,cottage?'#42867c':'#b98553'],[1,cottage?'#285d65':'#715339']]));g.save();g.clip(door);for(let x=dx+7;x<dx+dw;x+=10){line([x,dy],[x,B],'rgba(46,59,42,.23)',1.2);line([x+2,dy],[x+2,B],'rgba(224,224,174,.12)',1);}g.restore();g.strokeStyle='#65523a';g.lineWidth=5;g.stroke(door);dab(g,dx+dw-12,B-64,3.5,3.5,0,'#d6bd76');
    paint(poly([[dx-11,B],[dx+dw+11,B],[dx+dw+22,B+9],[dx-22,B+9]]),'#aba18a');paint(poly([[dx-22,B+9],[dx+dw+22,B+9],[dx+dw+22,B+14],[dx-22,B+14]]),'#77715f');
   }
   architectureCache.set(kind,c);return c;
  }
  function architecture(g,kind,x,y,k,atmos,depth=0,lit=false){
   const c=buildingCel(kind);const scale=k/400;g.save();g.translate(x-72*scale,y-600*scale);g.scale(scale,scale);
-  g.filter=`brightness(${.40+.60*atmos.light}) saturate(${.75+.25*atmos.day})`;g.drawImage(c,0,0);g.filter='none';
+  g.filter=`brightness(${.39+.65*atmos.light}) saturate(${.8+.43*atmos.day})`;g.drawImage(c,0,0);g.filter='none';
   // Only the local full-state projection can supply fixture information. No public
   // request for interior state is made, and the painted glass never implies occupancy.
   if(lit&&atmos.day<.65&&(kind==='cottage'||kind==='workshop')){const windows=kind==='cottage'?[[119,432,66,81],[360,432,66,81]]:[[116,435,64,75],[366,435,64,75]];for(const [wx,wy,ww,wh] of windows){g.save();g.beginPath();g.rect(wx,wy,ww,wh);g.clip();g.globalAlpha=(1-atmos.day)*.8;const glow=g.createRadialGradient(wx+ww*.5,wy+wh*.55,1,wx+ww*.5,wy+wh*.55,ww);glow.addColorStop(0,'#ffda87');glow.addColorStop(1,'#c78a45');g.fillStyle=glow;g.fillRect(wx,wy,ww,wh);g.globalAlpha=.8;g.fillStyle='#796046';g.fillRect(wx+ww*.5-2,wy,4,wh);g.fillRect(wx,wy+wh*.5-2,ww,4);g.restore();}}
   // Haze is applied only to the silhouette, not a rectangular patch of the landscape.
   if(depth){g.globalAlpha=depth*.25;g.filter=`brightness(${.45+.62*atmos.light}) saturate(.35)`;g.drawImage(c,0,0);g.filter='none';}g.restore();
+ }
+ // Original transparent cumulus painting; projected weather still controls brightness and opacity.
+ function cloud(g,x,y,w,h,a,seed){const im=paintings.get('cloud');if(!im)return false;
+  if(a.day<=.06)return true;g.save();g.translate(x,y);if(seed%2)g.scale(-1,1);
+  g.globalAlpha=(a.rain?.46:.89)*(.24+.76*a.day);g.filter=`brightness(${a.rain?.72:.82+.20*a.light}) saturate(${a.rain?.46:.75+.25*a.day})`;
+  g.drawImage(im,-w/2,-h/2,w,h);g.restore();return true;
+ }
+ // Neutral gouache underpainting. Callers clip it to mapped/illustrative relief;
+ // no flora, fauna or fixed objects appear in this texture. The season and
+ // day/night tones below it remain the base color.
+ function pigment(g,x,y,w,h,a,strength=.65){const im=paintings.get('pigment');if(!im)return;
+  g.save();g.globalCompositeOperation='soft-light';g.globalAlpha=strength*(.35+.65*a.day);g.filter='saturate(.25) contrast(1.16)';g.drawImage(im,x,y,w,h);g.restore();
  }
  // A continuous north-facing illustrative view for the cottage glass.
  function windowVista(scene,season,raining){
@@ -149,9 +161,10 @@ const LandscapeArt=(()=>{
   let bg=g.createLinearGradient(0,0,0,H*.68);bg.addColorStop(0,a.top);bg.addColorStop(1,a.horizon);g.fillStyle=bg;g.fillRect(0,0,W,H);
   if(a.alt>0&&a.sx>=0&&a.sx<=W&&!a.rain){let glow=g.createRadialGradient(a.sx,a.sy,0,a.sx,a.sy,65);glow.addColorStop(0,'#fff0b7aa');glow.addColorStop(1,'#fff0b700');g.fillStyle=glow;g.fillRect(a.sx-65,a.sy-65,130,130);}
   const bands=TerrainArt.ridges(scene.map,'home:cottage',0,W,4);
-  bands.forEach((points,j)=>{g.beginPath();g.moveTo(0,H);for(const [x,y] of points)g.lineTo(x,y*.58);g.lineTo(W,H);g.closePath();let gr=g.createLinearGradient(0,(334+j*59)*.58,0,H);gr.addColorStop(0,shade(palette[2],.67-j*.16));gr.addColorStop(1,shade(palette[1],.43-j*.12));g.fillStyle=gr;g.fill()});
+  bands.forEach((points,j)=>{g.beginPath();g.moveTo(0,H);for(const [x,y] of points)g.lineTo(x,y*.58);g.lineTo(W,H);g.closePath();let gr=g.createLinearGradient(0,(334+j*59)*.58,0,H);gr.addColorStop(0,shade(palette[2],.67-j*.16));gr.addColorStop(1,shade(palette[1],.43-j*.12));g.fillStyle=gr;g.fill();g.save();g.clip();pigment(g,0,(334+j*59)*.58,W,H-(334+j*59)*.58+40,a,.38+j*.06);g.restore()});
   // Fine ground pigment and soft cloud forms establish distance without invented plants.
-  const brush=rng(9024);for(let i=0;i<8;i++){const x=brush()*W,y=25+brush()*90,r=38+brush()*75;
+  const brush=rng(9024);for(let i=0;i<5;i++){const x=brush()*W,y=25+brush()*105,r=38+brush()*75;
+   if(cloud(g,x,y,r*3.4,r*1.25,a,i))continue;
    if(a.day>.1){const cloud=g.createRadialGradient(x,y,0,x,y,r);cloud.addColorStop(0,`rgba(243,239,215,${.22*a.day})`);cloud.addColorStop(1,'rgba(243,239,215,0)');g.save();g.translate(x,y);g.scale(1,.32);g.translate(-x,-y);g.fillStyle=cloud;g.fillRect(x-r,y-r,2*r,2*r);g.restore();}}
   for(let i=0;i<2200;i++){let y=275+brush()*145,x=brush()*W,q=(y-275)/145;dab(g,x,y,1+brush()*6*q,.3+brush()*1.3*q,0,i%2?'rgba(235,224,170,.12)':'rgba(29,61,40,.12)');}
   const slots=TerrainArt.woodlandSlots(scene.map,'home:cottage',0,W),cover=Math.max(0,Math.min(1,scene.canopy))*Math.min(1,scene.oak_count/3);
@@ -160,5 +173,5 @@ const LandscapeArt=(()=>{
   const r=rng(5561);for(let i=0;i<Math.min(100,scene.fern_count*6);i++){let x=r()*W,y=338+r()*85;if(x>245&&x<755&&r()>.38)continue;draw(g,season,'fern',x,y,24+(y-338)*.85,i,a,.1);}
   return c;
  }
- return Object.freeze({draw,cel,architecture,buildingCel,windowVista,ready,revision:()=>artRevision});
+ return Object.freeze({draw,cel,architecture,buildingCel,cloud,pigment,windowVista,ready,revision:()=>artRevision});
 })();

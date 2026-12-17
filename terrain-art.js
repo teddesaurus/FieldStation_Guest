@@ -79,9 +79,9 @@ const TerrainArt=(()=>{
   const project=o=>[width*(.5+(((o.azimuth-bearing+540)%360)-180)/fov),height*(.53-o.altitude/100)];
   const [sx,sy]=project({azimuth,altitude:alt});
   return {alt,day,twilight,rain,light:(.22+.78*day)*(1-rain*.25),sx,sy,dir:sx<width/2?-1:1,project,
-   top:rgb([18,32,57],rain?[116,148,164]:[100,165,193],day),
-   horizon:rgb([48,65,89],rain?[170,186,184]:[249,214,155],day*.72+twilight*.45),
-   haze:[30+day*158,45+day*143,68+day*115],indoor:day*(rain?.67:1)};
+   top:rgb([17,26,67],rain?[88,125,152]:[47,150,209],day),
+   horizon:rgb([65,70,122],rain?[166,192,198]:[255,225,169],day*.76+twilight*.48),
+   haze:[36+day*134,48+day*139,92+day*126],indoor:day*(rain?.67:1)};
  }
  // The hill looks toward the actual clearing, not due south away from it.
  function viewBearing(site){return site==='meadow:dry_rise'?203:site.startsWith('home:')||site==='woodland:glade'?0:180;}
