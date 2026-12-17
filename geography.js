@@ -1,0 +1,26 @@
+'use strict';
+(() => {
+ const $=id=>document.getElementById(id), ns='http://www.w3.org/2000/svg';
+ const map=$('fieldMap'), color={woodland:'#71936b',meadow:'#c4d295',garden:'#d8bb8b',wetland:'#96bcb1',pond:'#88b7d0'};
+ let data,sites={},planned=[],generation=0,surveyBusy=false;
+ const pretty=k=>k.replace(':',' / ').replaceAll('_',' ');
+ const point=(x,y)=>[x,480-y];
+ function shape(tag,attrs,label){let n=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);if(label!==undefined)n.textContent=label;map.append(n);return n;}
+ function line(a,b,style){const [x1,y1]=point(a.x,a.y),[x2,y2]=point(b.x,b.y);return shape('line',{x1,y1,x2,y2,...style});}
+ function draw(){if(!data)return;map.replaceChildren();shape('rect',{x:0,y:0,width:480,height:480,fill:'#f4f1e7',rx:6});
+  for(const [h,[x,y]] of Object.entries(data.habitats))shape('rect',{x,y:480-y-160,width:160,height:160,fill:color[h],stroke:'#f6f4ec','stroke-width':2});
+  if($('relief').checked)for(const [x,y,z] of data.grid)shape('rect',{x,y:480-y-10,width:10,height:10,fill:z>125?'#795e38':'#f8f2d3',opacity:Math.min(.34,Math.abs(z-125)/100)});
+  if($('contours').checked){let d='';for(const [level,x,y,u,v] of data.contours)d+=`M${x} ${480-y}L${u} ${480-v}`;shape('path',{d,fill:'none',stroke:'#765d40','stroke-width':.7,opacity:.65});}
+  if($('trails').checked)for(const e of data.trails)line(sites[e.start],sites[e.end],{stroke:'#fff8de','stroke-width':3,'stroke-dasharray':e.surface==='raised path'?'5 3':'none'});
+  for(let i=1;i<planned.length;i++)line(sites[planned[i-1]],sites[planned[i]],{stroke:'#943a27','stroke-width':4,'stroke-linecap':'round'});
+  for(const [h,[x,y]] of Object.entries(data.habitats))shape('text',{x:x+80,y:480-y-147,'text-anchor':'middle',style:'font-size:11px;font-weight:bold;paint-order:stroke;stroke:#f4f1e7;stroke-width:2px;stroke-linejoin:round'},h);
+  for(const s of data.sites){const [x,y]=point(s.x,s.y);const selected=$('survey').value===s.id;let dot=shape('circle',{cx:x,cy:y,r:selected?7:4.5,fill:s.walkable?'#284d37':'#3279a6',stroke:selected?'#f6d66b':'#fff','stroke-width':selected?3:1.4});let title=document.createElementNS(ns,'title');title.textContent=pretty(s.id)+' · '+s.z+' m';dot.append(title);if(s.walkable){dot.style.cursor='pointer';dot.setAttribute('tabindex','0');dot.setAttribute('role','button');dot.setAttribute('aria-label','Survey '+pretty(s.id));dot.onclick=()=>selectSite(s.id);dot.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();selectSite(s.id)}}}shape('text',{x:x+6,y:y+11,style:'font-size:8.5px;paint-order:stroke;stroke:#f7f4e8;stroke-width:2px;stroke-linejoin:round;pointer-events:none'},s.structure??s.patch.replaceAll('_',' '));}
+  shape('path',{d:'M22 445V405l-5 10m5-10l5 10',stroke:'#263e32','stroke-width':2,fill:'none'});shape('text',{x:22,y:399,'text-anchor':'middle',style:'font-size:12px;font-weight:bold'},'N');shape('path',{d:'M12 465h100m-100-4v8m100-8v8',stroke:'#263e32','stroke-width':2,fill:'none'});shape('text',{x:62,y:456,'text-anchor':'middle',style:'font-size:10px'},'100 m');
+ }
+ async function get(url){const r=await fetch(url);const a=await r.json();if(!r.ok)throw Error(a.error??r.status);return a}
+ function selectSite(id){$('survey').value=id;draw();survey(true)}
+ async function survey(force=false){if(!data||(!force&&surveyBusy))return;surveyBusy=true;let token=++generation;try{const a=await get('/api/observe?'+new URLSearchParams({site:$('survey').value}));if(token!==generation)return;const seen=Object.entries(a.conspicuous_local_species).map(([k,n])=>`${k.replaceAll('_',' ')} ×${n}`).join(', ')||'none detected';const audible=a.heard.map(b=>`${b.species} (${b.distance_m} m, ${b.bearing_deg}°)`).join(', ')||'none singing nearby';$('surveyResult').textContent=`Snapshot ${a.tick} · ${pretty(a.site)} · ${a.elevation_m} m elevation · ${a.temperature_c} °C · ${a.ground} ground · ${a.light}${a.rain?' · raining':''}. Visible landmarks: ${a.visible_sites.map(pretty).join('; ')||'none'}. Conspicuous local species: ${seen}. Heard: ${audible}.`;}catch(e){if(token===generation)$('surveyResult').textContent=e.message;}finally{if(token===generation)surveyBusy=false;}}
+ async function plan(){try{const a=await get('/api/route?'+new URLSearchParams({start:$('fromSite').value,end:$('toSite').value}));planned=a.sites;draw();$('routeResult').textContent=`${a.distance_m.toFixed(0)} m · ${a.minutes.toFixed(1)} world minutes · ↑ ${a.ascent_m.toFixed(1)} m · ↓ ${a.descent_m.toFixed(1)} m. ${a.sites.map(pretty).join(' → ')}`;}catch(e){planned=[];draw();$('routeResult').textContent=e.message}}
+ async function init(){try{data=await get('/api/map');sites=Object.fromEntries(data.sites.map(s=>[s.id,s]));for(const id of ['survey','fromSite','toSite']){for(const s of data.sites.filter(x=>x.walkable)){const opt=document.createElement('option');opt.value=s.id;opt.textContent=pretty(s.id);$(id).append(opt)}}$('fromSite').value='woodland:glade';$('toSite').value='pond:shore';$('survey').value='woodland:glade';$('survey').onchange=()=>{draw();survey(true)};for(const id of ['relief','contours','trails'])$(id).onchange=draw;$('planRoute').onclick=plan;draw();survey();setInterval(()=>survey(),5000);}catch(e){$('surveyResult').textContent='Map unavailable: '+e.message;}}
+ init();
+})();
