@@ -18,7 +18,7 @@ function mix(a,b,t){return `rgb(${a.map((v,i)=>Math.round(clamp(v+(b[i]-v)*clamp
 // Static scenery is cached; only water, weather, birds and a few blades animate.
 const W=1600,H=900,TAU=Math.PI*2;
 const layer=document.createElement('canvas');layer.width=W;layer.height=H;
-let paintKey='',atmos=null,season='spring',g=ctx,signatureState=null,visualSignature='';
+let paintKey='',atmos=null,season='spring',g=ctx,signatureState=null,visualSignature='',shoreForeground=null;
 function landscapeSignature(s){if(signatureState!==s){signatureState=s;visualSignature=JSON.stringify([s?.tick??-1,s?.environment?.canopy,s?.environment?.aquatic?.pond?.clarity,s?.environment?.aquatic?.wetland?.clarity,s?.rain_mm,s?.environment?.sky?.sun,s?.environment?.sky?.moon,exteriorLights(s,'cottage'),exteriorLights(s,'workshop'),['woodland','meadow','garden','wetland','pond'].map(h=>[floraCounts(h),floraCounts(h,true)])]);}return visualSignature;}
 function gradient(x,y,x2,y2,stops){const a=g.createLinearGradient(x,y,x2,y2);for(const [p,c] of stops)a.addColorStop(p,c);return a}
 function radial(x,y,r,stops){const a=g.createRadialGradient(x,y,0,x,y,r);for(const [p,c] of stops)a.addColorStop(p,c);return a}
@@ -148,7 +148,7 @@ function connectedPaths(paths){
  for(let i=0;i<2100;i++){const x=r()*W,y=565+r()*335,q=(y-565)/335;if(paths.some(p=>g.isPointInPath(p,x,y)))oval(x,y,.5+r()*2.2*q,.3+r()*1.2*q,i%2?'rgba(100,83,51,.14)':'rgba(255,241,186,.19)');}
 }
 function shrub(x,y,k,seed,depth=0){shadow(x,y,k*.45,k*.08);LandscapeArt.draw(g,season,'shrub',x,y,k,seed,atmos,depth)}
-function tuft(x,y,k,kind,seed){LandscapeArt.draw(g,season,kind,x,y,k,seed,atmos)}
+function tuft(x,y,k,kind,seed,depth=0){LandscapeArt.draw(g,season,kind,x,y,k,seed,atmos,depth)}
 function fernArt(x,y,k,seed){LandscapeArt.draw(g,season,'fern',x,y,k,seed,atmos)}
 let floraSnapshot=null,floraCache=new Map();
 function floraCounts(hab,flowering=false){if(floraSnapshot!==state){floraSnapshot=state;floraCache.clear()}const cacheKey=hab+':'+flowering;if(floraCache.has(cacheKey))return floraCache.get(cacheKey);const b=state?.biosphere||{},key=flowering?'flower_species_counts':'plant_species_counts';if(b[key]){const counts=b[key][hab]||{};floraCache.set(cacheKey,counts);return counts;}const counts={};for(const o of b.organisms||[]){if(o.guild==='plant'&&o.habitat===hab&&(!flowering||o.flowering))counts[o.species]=(counts[o.species]||0)+1;}floraCache.set(cacheKey,counts);return counts;}
@@ -160,7 +160,7 @@ function boardwalkPath(){const [x,y]=[750,594],depth=H-y,p=new Path2D();p.moveTo
 function waterExclusions(wet){if(!wet)return [pondBank()];const paths=wetIslands().map(([x,y,rx,ry])=>{const p=new Path2D();p.ellipse(x,y,rx,ry,0,0,TAU);return p});paths.push(boardwalkPath());return paths}
 function shoreLine(wet){const p=new Path2D();if(wet){p.moveTo(0,642);p.bezierCurveTo(330,604,535,590,760,600);p.bezierCurveTo(1120,573,1400,606,1600,646)}else{p.moveTo(0,690);p.bezierCurveTo(118,642,390,587,672,592);p.bezierCurveTo(1100,562,1435,614,1600,674)}return p}
 function nearShore(){const p=new Path2D();p.moveTo(0,813);p.bezierCurveTo(265,773,440,885,770,865);p.bezierCurveTo(1110,844,1390,795,1600,762);return p}
-function paint(){g=layer.getContext('2d');const a=atmos,p=palettes[season],rand=random(637+views.findIndex(v=>v[0]===site)*103),wet=site==='wetland:edge',water=wet||site==='pond:shore',forest=site.startsWith('woodland');const sky=gradient(0,0,0,570,[[0,a.top],[.52,mix(a.haze,[98,192,223],a.day*.60)],[1,a.horizon]]);box(0,0,W,H,sky);if(a.alt>0){oval(a.sx,a.sy,210,210,radial(a.sx,a.sy,210,[[0,`rgba(255,227,160,${.25*(1-a.rain)})`],[1,'rgba(255,227,160,0)']]));oval(a.sx,a.sy,27,27,`rgba(255,234,177,${1-a.rain*.75})`)}const celestial=state?.environment?.sky;if(celestial){for(const star of (a.alt< -6&&!a.rain?celestial.stars||[]:[])){const [x,y]=a.project(star);if(y>=0&&y<470)oval(x,y,1.8,1.8,'rgba(241,242,230,.85)')}const m=celestial.moon;if(m?.altitude>0&&!a.rain){const [x,y]=a.project(m),r=19;g.save();const c=new Path2D();c.arc(x,y,r,0,TAU);g.clip(c);const phase=m.phase;const cut=Math.cos(phase*TAU);const crescent=new Path2D();crescent.arc(x,y,r,0,TAU);crescent.moveTo(x+(phase<.5?-1:1)*r*(1-cut)+r,y);crescent.arc(x+(phase<.5?-1:1)*r*(1-cut),y,r,0,TAU);g.fillStyle='#e4e5d4';g.fill(crescent,'evenodd');g.restore()}}
+function paint(){shoreForeground=null;g=layer.getContext('2d');const a=atmos,p=palettes[season],rand=random(637+views.findIndex(v=>v[0]===site)*103),wet=site==='wetland:edge',water=wet||site==='pond:shore',forest=site.startsWith('woodland');const sky=gradient(0,0,0,570,[[0,a.top],[.52,mix(a.haze,[98,192,223],a.day*.60)],[1,a.horizon]]);box(0,0,W,H,sky);if(a.alt>0){oval(a.sx,a.sy,210,210,radial(a.sx,a.sy,210,[[0,`rgba(255,227,160,${.25*(1-a.rain)})`],[1,'rgba(255,227,160,0)']]));oval(a.sx,a.sy,27,27,`rgba(255,234,177,${1-a.rain*.75})`)}const celestial=state?.environment?.sky;if(celestial){for(const star of (a.alt< -6&&!a.rain?celestial.stars||[]:[])){const [x,y]=a.project(star);if(y>=0&&y<470)oval(x,y,1.8,1.8,'rgba(241,242,230,.85)')}const m=celestial.moon;if(m?.altitude>0&&!a.rain){const [x,y]=a.project(m),r=19;g.save();const c=new Path2D();c.arc(x,y,r,0,TAU);g.clip(c);const phase=m.phase;const cut=Math.cos(phase*TAU);const crescent=new Path2D();crescent.arc(x,y,r,0,TAU);crescent.moveTo(x+(phase<.5?-1:1)*r*(1-cut)+r,y);crescent.arc(x+(phase<.5?-1:1)*r*(1-cut),y,r,0,TAU);g.fillStyle='#e4e5d4';g.fill(crescent,'evenodd');g.restore()}}
 for(let i=0;i<(a.rain?7:4);i++){let x=(i+.15+rand()*.48)*W/(a.rain?7:4),y=52+rand()*178,rx=(i===0?68:104)+rand()*(i===0?83:133);if(LandscapeArt.cloud(g,x,y,rx*2.55,rx*(.84+rand()*.5),a,i))continue;for(let j=0;j<18;j++){const xx=x+(rand()-.5)*rx*1.7,yy=y+(rand()-.5)*36,rr=18+rand()*rx*.4,alpha=(a.rain?.20:.28)*(.36+.64*a.day);washOval(xx,yy,rr,rr*(.27+rand()*.28),[[0,`rgba(${a.rain?'180,194,201':'255,244,224'},${alpha})`],[.45,`rgba(${a.rain?'180,194,201':'255,244,224'},${alpha*.57})`],[1,'rgba(222,231,229,0)']]);}}
 
 box(0,210,W,345,gradient(0,210,0,555,[[0,'rgba(255,223,181,0)'],[1,`rgba(255,218,166,${a.twilight*.15*(1-a.rain)})`]]));
@@ -248,8 +248,60 @@ if(edge||nearHome||glade){
  const hab=map?.sites?.find(v=>v.id===site)?.habitat||'woodland',ferns=floraCounts(hab).fern||0;
  for(let i=0;i<Math.min(edge?55:35,ferns*20);i++){const x=rand()*W,y=TerrainArt.profileY(groundProfile,x)+10+rand()*85,k=20+rand()*65;if((edge&&Math.abs(x-790)<145)||(glade&&x>365&&x<1235)||buildings.some(b=>!treeClear(x,y,k,b)))continue;understorey.push([x,y,k,'fern',1700+i])}
 }
-if(water){trees.sort((a,b)=>a[1]-b[1]);for(const v of trees)treeArt(...v);const sedges=floraCounts('wetland').sedge||0;for(let i=0;i<Math.min(160,sedges*65);i++){const x=rand()*W,y=(wet?590:580)+rand()*22;if(Math.sin(x*.013)+Math.cos(x*.021)>.5)continue;tuft(x,y,22+rand()*54,'sedge',i+500);}const wp=waterShape(wet);const clarity=clamp(state?.environment?.aquatic?.[wet?'wetland':'pond']?.clarity??.85);const reflection=document.createElement('canvas');reflection.width=W;reflection.height=H;reflection.getContext('2d').drawImage(layer,0,0);fill(wp,gradient(0,520,0,H,[[0,tone([168,218,202],.20)],[.35,tone(wet?[96,172,147]:[66,188,192],.1)],[1,tone(wet?[40,118,125]:[35,125,171])]]));g.save();g.clip(wp);g.save();g.filter='blur(1px)';for(const band of TerrainArt.reflectionBands(H,wet?600:592,4)){g.globalAlpha=.40*clarity*(1-a.rain*.55)*band.alpha;g.drawImage(reflection,0,band.sy,W,4,band.dx,band.y,W,4.5);}g.restore();stroke(shoreLine(wet),'rgba(190,194,144,.16)',19);stroke(shoreLine(wet),'rgba(221,228,190,.16)',3);for(let i=0;i<420;i++){const y=535+rand()*365,x=rand()*W,l=8+rand()*80*(y-490)/400;oval(x,y,l,1+rand()*2,i%2?'rgba(223,235,209,.09)':'rgba(29,75,81,.12)')}g.restore();if(wet){for(const [x,y,rx,ry] of wetIslands()){oval(x,y,rx,ry,tone([147,148,94]));for(let i=0;i<Math.min(38,floraCounts('wetland').sedge*19||0);i++){let q=rand()*TAU,r=Math.sqrt(rand());tuft(x+Math.cos(q)*rx*r,y+Math.sin(q)*ry*r,18+rand()*46,'sedge',i+Math.round(x))}}}else{const bank=pondBank();g.save();g.clip(wp);stroke(nearShore(),'rgba(167,176,133,.24)',20);stroke(nearShore(),'rgba(226,220,168,.22)',3);g.restore();fill(bank,gradient(0,770,0,H,[[0,tone([157,155,105])],[.2,tone(p.grass)],[1,tone(p.grass.map(n=>n*.8))]]));g.save();g.clip(bank);for(let i=0;i<150;i++){let x=rand()*W,y=775+rand()*125;if(g.isPointInPath(bank,x,y)){if(i%8===0)oval(x,y,5+rand()*9,2+rand()*4,tone([141,137,116]));else if(floraCounts('wetland').sedge)tuft(x,y,16+rand()*45,'sedge',i+111)}}g.restore()}if(!wet){const weed=floraCounts('pond').pondweed||0;g.save();g.clip(wp);const waterOnly=new Path2D();waterOnly.rect(0,0,W,H);waterOnly.addPath(pondBank());g.clip(waterOnly,'evenodd');for(let i=0;i<Math.min(120,weed*45);i++){const x=rand()*W,y=630+rand()*165;if(Math.sin(x*.015)+Math.cos(y*.04)<.7)continue;g.save();g.globalAlpha=.36*clarity;tuft(x,y,16+rand()*31,'pondweed',i+8121);g.restore();}g.restore();
-  const foreground=pondBank();g.save();g.clip(foreground);for(let i=0;i<Math.min(64,sedges*24);i++){const x=i%2?rand()*420:W-rand()*420,y=800+rand()*100;tuft(x,y,35+rand()*115,'sedge',i+2931);}g.restore();}if(wet)trail(true,[750,594],800,8,130)
+if(water){
+ trees.sort((a,b)=>a[1]-b[1]);for(const v of trees)treeArt(...v);
+ const sedges=floraCounts('wetland').sedge||0;
+ // Far-bank plants stand on the same shoreline curve as the water.
+ const far=[];
+ for(let i=0;i<Math.min(160,sedges*65);i++){
+  const x=rand()*W,y=TerrainArt.profileY(shoreProfile,x)-4-rand()*19;
+  if(Math.sin(x*.013)+Math.cos(x*.021)>.5)continue;far.push([x,y,22+rand()*54,'sedge',i+500]);
+ }
+ far.sort((a,b)=>a[1]-b[1]);for(const v of far)tuft(...v);
+ const wp=waterShape(wet),clarity=clamp(state?.environment?.aquatic?.[wet?'wetland':'pond']?.clarity??.85);
+ const reflection=document.createElement('canvas');reflection.width=W;reflection.height=H;reflection.getContext('2d').drawImage(layer,0,0);
+ fill(wp,gradient(0,520,0,H,[[0,tone([168,218,202],.20)],[.35,tone(wet?[96,172,147]:[66,188,192],.1)],[1,tone(wet?[40,118,125]:[35,125,171])]]));
+ g.save();g.clip(wp);g.save();g.filter='blur(1px)';
+ for(const band of TerrainArt.reflectionBands(H,wet?600:592,4)){g.globalAlpha=.40*clarity*(1-a.rain*.55)*band.alpha;g.drawImage(reflection,0,band.sy,W,4,band.dx,band.y,W,4.5);}
+ g.restore();stroke(shoreLine(wet),'rgba(190,194,144,.16)',19);stroke(shoreLine(wet),'rgba(221,228,190,.16)',3);
+ for(let i=0;i<420;i++){const y=535+rand()*365,x=rand()*W,l=8+rand()*80*(y-490)/400;oval(x,y,l,1+rand()*2,i%2?'rgba(223,235,209,.09)':'rgba(29,75,81,.12)')}g.restore();
+ // Ripples and reflected water are painted before this transparent, rooted
+ // foreground layer. Never clip a whole cel to the soil footprint: its leaves
+ // project above the water, and must remain visible in front of the surface.
+ const foreground=[];
+ if(wet){
+  const board=boardwalkPath();
+  for(const [x,y,rx,ry] of wetIslands()){
+   oval(x,y,rx,ry,tone([147,148,94]));
+   for(let i=0;i<Math.min(38,sedges*19);i++){const q=rand()*TAU,r=Math.sqrt(rand()),xx=x+Math.cos(q)*rx*r,yy=y+Math.sin(q)*ry*r;if(!g.isPointInPath(board,xx,yy))foreground.push({plant:[xx,yy,18+rand()*46,'sedge',i+Math.round(x)],y:yy});}
+  }
+  trail(true,[750,594],800,8,130);
+ }else{
+  const bank=pondBank(),frontProfile=TerrainArt.pondFrontProfile(W);
+  g.save();g.clip(wp);stroke(nearShore(),'rgba(167,176,133,.24)',20);stroke(nearShore(),'rgba(226,220,168,.22)',3);g.restore();
+  fill(bank,gradient(0,770,0,H,[[0,tone([157,155,105])],[.2,tone(p.grass)],[1,tone(p.grass.map(n=>n*.8))]]));
+  const weed=floraCounts('pond').pondweed||0;
+  g.save();g.clip(wp);const waterOnly=new Path2D();waterOnly.rect(0,0,W,H);waterOnly.addPath(bank);g.clip(waterOnly,'evenodd');
+  for(let i=0;i<Math.min(120,weed*45);i++){const x=rand()*W,y=630+rand()*165;if(Math.sin(x*.015)+Math.cos(y*.04)<.7)continue;g.save();g.globalAlpha=.36*clarity;tuft(x,y,16+rand()*31,'pondweed',i+8121);g.restore();}
+  g.restore();
+  function bankRoot(x){const edge=TerrainArt.profileY(frontProfile,x);return edge+5+rand()*Math.max(0,H-edge-9);}
+  // Test only the root against the bank. The entire sedge is then drawn
+  // above the water in depth order, so no cut-off stalks or paint edges.
+  for(let i=0;i<150;i++){
+   const x=rand()*W,y=bankRoot(x);
+   if(!g.isPointInPath(bank,x,y))continue;
+   if(i%8===0)foreground.push({stone:[x,y,5+rand()*9,2+rand()*4],y});
+   else if(sedges)foreground.push({plant:[x,y,16+rand()*45,'sedge',i+111],y});
+  }
+  for(let i=0;i<Math.min(64,sedges*24);i++){
+   const x=i%2?rand()*420:W-rand()*420,y=bankRoot(x);
+   if(g.isPointInPath(bank,x,y))foreground.push({plant:[x,y,35+rand()*115,'sedge',i+2931],y});
+  }
+ }
+ shoreForeground=document.createElement('canvas');shoreForeground.width=W;shoreForeground.height=H;
+ const old=g;g=shoreForeground.getContext('2d');foreground.sort((a,b)=>a.y-b.y);
+ for(const v of foreground){if(v.plant)tuft(...v.plant);else oval(...v.stone,tone([141,137,116]));}g=old;
+
  }else{const paths=[];g.save();g.clip(nearGround);
 if(buildings.length>1){
  const aa=doorAnchor(buildings[0]),bb=doorAnchor(buildings[1]),wide=site==='meadow:dry_rise'?12:20;
@@ -293,13 +345,13 @@ if(plantTotal){const fringe=random(9021+views.findIndex(v=>v[0]===site)*83);for(
 function paintBuilding(b){building(...b);const [x,y,k]=b;const rr=random(500+Math.round(x));for(let i=0;i<12;i++){const xx=x+rr()*k,yy=y+k*.02+rr()*k*.025;if(Math.abs(xx-doorAnchor(b)[0])<k*.16||paths.some(path=>g.isPointInPath(path,xx,yy)))continue;if(i%3===0)oval(xx,yy,k*.025,k*.011,tone([131,127,105]));else if(plantTotal)tuft(xx,yy,k*(.024+rr()*.035),types[0][0]==='clover'||types[0][0]==='goldenrod'?'forb':types[0][0],i+500)} }
 const offPath=v=>!paths.some(path=>g.isPointInPath(path,v[0],v[1]));
 const sceneEntries=[
- ...candidates.map(v=>({y:v[1],plant:v})),
- ...understorey.filter(offPath).map(v=>({y:v[1],plant:v})),
+ ...candidates.map(v=>({y:TerrainArt.plantDepth(v,trees),plant:v})),
+ ...understorey.filter(offPath).map(v=>({y:TerrainArt.plantDepth(v,trees,true),plant:[...v,.18]})),
  ...trees.filter(offPath).map(v=>({y:v[1],tree:v})),
  ...buildings.map(v=>({y:v[1],building:v}))
 ];
-// Paint all vegetation/buildings from far to near. A distant fern cannot
-// be painted onto a foreground trunk, and roots cannot occupy a trail.
+// Paint from far to near. Low distant plants near a trunk are background cels;
+// nearby foliage may still overlap roots, and no roots occupy a trail.
 sceneEntries.sort((a,b)=>a.y-b.y);for(const entry of sceneEntries){
  if(entry.building)paintBuilding(entry.building);else if(entry.tree)treeArt(...entry.tree);else tuft(...entry.plant);
 }
@@ -318,7 +370,7 @@ if(a.alt>0&&!a.rain){g.save();g.clip(nearGround);g.globalCompositeOperation='scr
 // Fine haze lifts the distant horizon without flattening the foreground.
 if(a.rain||a.twilight>.4){box(0,315,W,300,gradient(0,315,0,615,[[0,'rgba(220,223,208,0)'],[.45,`rgba(220,223,208,${a.rain?.15:.09})`],[1,'rgba(220,223,208,0)']]))}grain();g=ctx;
 }
-function draw(now){const w=canvas.clientWidth,h=canvas.clientHeight,d=Math.min(devicePixelRatio||1,1.5);if(!w||!h)return;if(canvas.width!==Math.round(w*d)||canvas.height!==Math.round(h*d)){canvas.width=Math.round(w*d);canvas.height=Math.round(h*d)}ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#263a35';ctx.fillRect(0,0,canvas.width,canvas.height);const scale=Math.min(canvas.width/W,canvas.height/H);ctx.setTransform(scale,0,0,scale,(canvas.width-W*scale)/2,(canvas.height-H*scale)/2);const t=still?0:now/1000,s=state,sky=s?.environment?.sky,rain=s?.rain_mm>0?1:0;season=s?.biosphere?.season||'spring';const key=site+':'+season+':'+(map?.version??'none')+':'+LandscapeArt.revision()+':'+landscapeSignature(s);if(key!==paintKey){paintKey=key;atmos=TerrainArt.atmosphere(sky?.sun?.altitude,sky?.sun?.azimuth,TerrainArt.viewBearing(site),rain,W,H,TerrainArt.viewFov(site));paint()}ctx.drawImage(layer,0,0);const a=atmos,r=random(3002),wet=site==='wetland:edge',water=wet||site==='pond:shore';if(water){ctx.save();ctx.clip(waterShape(wet));for(const p of waterExclusions(wet)){const outside=new Path2D();outside.rect(0,0,W,H);outside.addPath(p);ctx.clip(outside,"evenodd");}if(!wet&&a.alt>0&&a.sx>=0&&a.sx<=W){for(let i=0;i<42;i++){const y=550+r()*350,x=clamp(a.sx,100,1500)+(r()-.5)*(90+(y-550)*1.5),alpha=(.045+.22*a.light)*(1-a.rain*.65)*(.5+.5*Math.sin(t*.9+i));oval(x,y,10+r()*55,1+r()*2,`rgba(255,241,183,${alpha})`)}}for(let i=0;i<35;i++){let x=r()*W,y=550+r()*350;let l=10+r()*65;stroke(curve(x,y,x+l*.3,y-2,x+l*.7,y+2,x+l,y),`rgba(220,240,225,${.12+.1*Math.sin(t+i)})`,1.1)}if(rain){for(let i=0;i<42;i++){let x=r()*W,y=560+r()*340;const q=(t*.65+r())%1;const ring=new Path2D();ring.ellipse(x,y,2+q*24,1+q*7,0,0,TAU);stroke(ring,`rgba(210,234,228,${(1-q)*.37})`,1.2)}}ctx.restore()}
+function draw(now){const w=canvas.clientWidth,h=canvas.clientHeight,d=Math.min(devicePixelRatio||1,1.5);if(!w||!h)return;if(canvas.width!==Math.round(w*d)||canvas.height!==Math.round(h*d)){canvas.width=Math.round(w*d);canvas.height=Math.round(h*d)}ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#263a35';ctx.fillRect(0,0,canvas.width,canvas.height);const scale=Math.min(canvas.width/W,canvas.height/H);ctx.setTransform(scale,0,0,scale,(canvas.width-W*scale)/2,(canvas.height-H*scale)/2);const t=still?0:now/1000,s=state,sky=s?.environment?.sky,rain=s?.rain_mm>0?1:0;season=s?.biosphere?.season||'spring';const key=site+':'+season+':'+(map?.version??'none')+':'+LandscapeArt.revision()+':'+landscapeSignature(s);if(key!==paintKey){paintKey=key;atmos=TerrainArt.atmosphere(sky?.sun?.altitude,sky?.sun?.azimuth,TerrainArt.viewBearing(site),rain,W,H,TerrainArt.viewFov(site),TerrainArt.viewHandedness(site));paint()}ctx.drawImage(layer,0,0);const a=atmos,r=random(3002),wet=site==='wetland:edge',water=wet||site==='pond:shore';if(water){ctx.save();ctx.clip(waterShape(wet));for(const p of waterExclusions(wet)){const outside=new Path2D();outside.rect(0,0,W,H);outside.addPath(p);ctx.clip(outside,"evenodd");}if(!wet&&a.alt>0&&a.sx>=0&&a.sx<=W){for(let i=0;i<42;i++){const y=550+r()*350,x=clamp(a.sx,100,1500)+(r()-.5)*(90+(y-550)*1.5),alpha=(.045+.22*a.light)*(1-a.rain*.65)*(.5+.5*Math.sin(t*.9+i));oval(x,y,10+r()*55,1+r()*2,`rgba(255,241,183,${alpha})`)}}for(let i=0;i<35;i++){let x=r()*W,y=550+r()*350;let l=10+r()*65;stroke(curve(x,y,x+l*.3,y-2,x+l*.7,y+2,x+l,y),`rgba(220,240,225,${.12+.1*Math.sin(t+i)})`,1.1)}if(rain){for(let i=0;i<42;i++){let x=r()*W,y=560+r()*340;const q=(t*.65+r())%1;const ring=new Path2D();ring.ellipse(x,y,2+q*24,1+q*7,0,0,TAU);stroke(ring,`rgba(210,234,228,${(1-q)*.37})`,1.2)}}ctx.restore();if(shoreForeground)ctx.drawImage(shoreForeground,0,0)}
 const habitat=map?.sites?.find(v=>v.id===site)?.habitat||'meadow',birds=(s?.biosphere?.bird_sightings||[]).filter(b=>b.habitat===habitat);for(let i=0;i<Math.min(12,birds.length);i++){const x=(r()*W+t*12)%(W+30),y=135+r()*270,k=4+Math.sin(t*4+i)*3;stroke(curve(x-10,y-k,x-5,y-k-2,x-2,y,x,y),tone([52,64,62],.2),1.8);stroke(curve(x,y,x+2,y,x+5,y-k-2,x+10,y-k),tone([52,64,62],.2),1.8)}if(rain){for(let i=0;i<160;i++){const x=r()*W,y=(r()*H+t*230)%H;stroke(curve(x,y,x-2,y+5,x-4,y+11,x-6,y+19),'rgba(222,239,242,.25)',1.2)}}
 // A handful of sunlit airborne motes in daylight (illustrative pigment, not recorded organisms).
 if(!water&&a.alt>5&&!rain&&site.startsWith('woodland')&&(s?.environment?.canopy??0)>.06){
