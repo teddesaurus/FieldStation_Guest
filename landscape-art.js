@@ -143,7 +143,10 @@ const LandscapeArt=(()=>{
    function window(x,y,w,h){rect(x-5,y-5,w+10,h+10,'#67513a');rect(x,y,w,h,grad(x,y,x+w,y+h,[[0,'#d1f4df'],[.45,'#74cbbb'],[1,'#39737d']]));paint(poly([[x+4,y+3],[x+w*.6,y+3],[x+4,y+h*.7]]),'rgba(245,246,218,.24)');rect(x+w*.5-2,y,4,h,'#cbb38a');rect(x,y+h*.5-2,w,4,'#cbb38a');line([x-8,y+h+5],[x+w+8,y+h+5],'#a98455',7);}
    if(cottage){window(C-21,P+93,42,56);window(L+47,E+52,66,81);window(R-112,E+52,66,81);}else{window(L+44,E+55,64,75);window(R-106,E+55,64,75);}
    const dw=cottage?67:86,dx=C-dw/2,dy=B-128;const door=new Path2D();door.moveTo(dx,B);door.lineTo(dx,dy+18);door.quadraticCurveTo(C,dy-15,dx+dw,dy+18);door.lineTo(dx+dw,B);door.closePath();paint(door,grad(dx,dy,dx+dw,B,[[0,cottage?'#42867c':'#b98553'],[1,cottage?'#285d65':'#715339']]));g.save();g.clip(door);for(let x=dx+7;x<dx+dw;x+=10){line([x,dy],[x,B],'rgba(46,59,42,.23)',1.2);line([x+2,dy],[x+2,B],'rgba(224,224,174,.12)',1);}g.restore();g.strokeStyle='#65523a';g.lineWidth=5;g.stroke(door);dab(g,dx+dw-12,B-64,3.5,3.5,0,'#d6bd76');
-   paint(poly([[dx-11,B],[dx+dw+11,B],[dx+dw+22,B+9],[dx-22,B+9]]),'#aba18a');paint(poly([[dx-22,B+9],[dx+dw+22,B+9],[dx+dw+22,B+14],[dx-22,B+14]]),'#77715f');
+   // A broad weathered threshold meets the path, rather than a hovering slab.
+   paint(poly([[dx-10,B-1],[dx+dw+10,B-1],[dx+dw+19,B+12],[dx-19,B+12]]),grad(dx,B,dx,B+12,[[0,'#a79d83'],[1,'#c5b492']]));
+   paint(poly([[dx-19,B+12],[dx+dw+19,B+12],[dx+dw+19,B+15],[dx-19,B+15]]),'#8c8064');
+   line([dx-17,B+14],[dx+dw+17,B+14],'rgba(96,85,60,.35)',1.4);
   }
   architectureCache.set(kind,c);return c;
  }

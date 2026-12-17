@@ -94,7 +94,7 @@ function building(x,y,k,kind,depth=0){
  }
 }
 // Ground-plane paths end at a real visual anchor rather than the skyline.
-function trail(board=false,anchor=[750,625],end=800,far=7,near=170){
+function trail(board=false,anchor=[750,625],end=800,far=7,near=170,drawPath=true){
  const [x,y]=anchor,depth=H-y, bend=site==='woodland:glade'?-95:85,p=new Path2D();
  if(board){p.moveTo(x-far,y);p.bezierCurveTo(x+bend-far,y+depth*.30,end-near*.50,y+depth*.64,end-near,H);
   p.lineTo(end+near,H);p.bezierCurveTo(end+near*.50,y+depth*.64,x+bend+far,y+depth*.30,x+far,y);p.closePath();}
@@ -106,6 +106,7 @@ function trail(board=false,anchor=[750,625],end=800,far=7,near=170){
    return [xx+sign*(width+rough),yy]});
   const pts=[...edge(-1),...edge(1).reverse()];pts.forEach(([px,py],i)=>i?p.lineTo(px,py):p.moveTo(px,py));p.closePath();
  }
+ if(!drawPath)return p;
  if(board){g.save();g.translate(0,7);fill(p,'rgba(41,59,48,.28)');g.restore()}else stroke(p,'rgba(120,119,75,.24)',5);
  fill(p,gradient(0,y,0,H,[[0,tone([172,164,120],.22)],[1,tone(board?[169,139,95]:[214,168,120])]]));
  g.save();g.clip(p);const r=random(199);if(board){for(let i=0;i<26;i++){let q=i/25,yy=y+depth*q*q;stroke(curve(0,yy,500,yy-2,1100,yy+2,W,yy),tone([102,88,67]),.8+q*2.8)}}else{for(let i=0;i<1450;i++){let yy=y+r()*depth,xx=r()*W;const q=(yy-y)/depth;oval(xx,yy,.5+r()*2.5*q,.3+r()*1.5*q,i%2?'rgba(106,88,56,.20)':'rgba(255,238,183,.22)')}
@@ -118,16 +119,33 @@ const structuresByView={
  'home:greenhouse':[[415,650,300,'greenhouse',0],[1120,644,155,'shed',.12]],
  'meadow:dry_rise':[]
 };
-function doorAnchor(b){return [b[0]+b[2]*.50,b[1]+b[2]*(b[3]==='greenhouse'?0:.035)]}
-function treeClear(x,y,k,b){const [bx,by,bk]=b;return y<by-bk*.12||x+k*.58<bx-bk*.12-16||x-k*.58>bx+bk*1.32+16}
-function footpath(a,b,wa,wb,bend,seed){
+function doorAnchor(b){return [b[0]+b[2]*.50,b[1]-b[2]*.006]}
+function treeClear(x,y,k,b){
+ const [bx,by,bk]=b;
+ // A canopy can overlap a roof visually when the tree's ROOT is behind the
+ // building. Reject the foundation footprint and trees that would be in
+ // front of the facade, rather than lopping off whole crowns behind it.
+ if(y<by-bk*.13-5)return true;
+ if(y<by+5)return x<bx-9||x>bx+bk*1.22+9;
+ return x+k*.45<bx-8||x-k*.45>bx+bk*1.22+8;
+}
+function footpath(a,b,wa,wb,bend,seed,drawPath=true){
  const r=random(seed),points=[],left=[],right=[];
  // Cubic with vertical tangents at doors; the path travels out into the yard before turning.
  const c=[a,[a[0],a[1]+bend],[b[0],b[1]+bend],b];
  for(let i=0;i<=48;i++){const t=i/48,u=1-t;const x=u*u*u*c[0][0]+3*u*u*t*c[1][0]+3*u*t*t*c[2][0]+t*t*t*c[3][0],y=u*u*u*c[0][1]+3*u*u*t*c[1][1]+3*u*t*t*c[2][1]+t*t*t*c[3][1];points.push([x,y]);}
- for(let i=0;i<points.length;i++){const t=i/48,[x,y]=points[i],a=points[Math.max(0,i-1)],b=points[Math.min(48,i+1)],dx=b[0]-a[0],dy=b[1]-a[1],d=Math.hypot(dx,dy)||1,w=(wa*(1-t)+wb*t)*(1+Math.sin(t*19)*.055);left.push([x-dy/d*w,y+dx/d*w]);right.push([x+dy/d*w,y-dx/d*w]);}
- const path=shape([...left,...right.reverse()]);stroke(path,tone([134,135,87]),2.5);fill(path,gradient(0,Math.min(a[1],b[1]),0,H,[[0,tone([174,163,111],.10)],[1,tone([218,178,127])]]));
+ for(let i=0;i<points.length;i++){const t=i/48,[x,y]=points[i],a=points[Math.max(0,i-1)],b=points[Math.min(48,i+1)],dx=b[0]-a[0],dy=b[1]-a[1],d=Math.hypot(dx,dy)||1,w=(wa*(1-t)+wb*t)*(1-.28*Math.sin(t*Math.PI))*(1+Math.sin(t*19)*.055);left.push([x-dy/d*w,y+dx/d*w]);right.push([x+dy/d*w,y-dx/d*w]);}
+ const path=shape([...left,...right.reverse()]);if(!drawPath)return {path,points};stroke(path,tone([134,135,87]),2.5);fill(path,gradient(0,Math.min(a[1],b[1]),0,H,[[0,tone([174,163,111],.10)],[1,tone([218,178,127])]]));
  g.save();g.clip(path);for(let i=0;i<950;i++){const x=r()*W,y=580+r()*320;oval(x,y,.6+r()*2,.4+r(),i%2?'rgba(95,76,48,.16)':'rgba(255,242,202,.24)')}g.restore();return {path,points};
+}
+// Joined paths share pigment and edge treatment; paint all outlines first,
+// then every interior, erasing the false boundary at each junction.
+function connectedPaths(paths){
+ const paint=gradient(0,565,0,H,[[0,tone([171,160,111],.10)],[1,tone([218,178,127])]]);
+ for(const p of paths)stroke(p,'rgba(116,104,66,.28)',3.5);
+ for(const p of paths)fill(p,paint);
+ const r=random(1849);
+ for(let i=0;i<2100;i++){const x=r()*W,y=565+r()*335,q=(y-565)/335;if(paths.some(p=>g.isPointInPath(p,x,y)))oval(x,y,.5+r()*2.2*q,.3+r()*1.2*q,i%2?'rgba(100,83,51,.14)':'rgba(255,241,186,.19)');}
 }
 function shrub(x,y,k,seed,depth=0){shadow(x,y,k*.45,k*.08);LandscapeArt.draw(g,season,'shrub',x,y,k,seed,atmos,depth)}
 function tuft(x,y,k,kind,seed){LandscapeArt.draw(g,season,kind,x,y,k,seed,atmos)}
@@ -159,7 +177,22 @@ for(const [j,points] of bands.entries()){
 // Fine horizontal pigment marks follow the hill bands without depicting extra organisms.
 {const rr=random(991);for(let i=0;i<2800;i++){const y=390+rr()*185,x=rr()*W;const l=3+rr()*17;oval(x,y,l,.7+rr()*1.8,i%2?'rgba(238,224,173,.055)':'rgba(53,77,55,.05)');}}
 // A continuous near ground plane masks distant hills; paths stay below this edge.
-const nearGround=new Path2D();nearGround.moveTo(0,580);nearGround.bezierCurveTo(430,540,620,580,800,555);nearGround.bezierCurveTo(1120,550,1420,583,1600,560);nearGround.lineTo(W,H);nearGround.lineTo(0,H);nearGround.closePath();fill(nearGround,gradient(0,550,0,H,[[0,tone(p.grass,.13)],[.42,tone(p.grass.map((n,i)=>n+[9,7,-11][i]))],[1,tone(p.grass.map((n,i)=>n*[.59,.72,.95][i]))]]));
+const oakCount=floraCounts('woodland').oak||0, canopy=(state?.environment?.canopy??0)*Math.min(1,oakCount/3), edge=site==='woodland:edge', glade=site==='woodland:glade', meadow=site==='meadow:dry_rise', nearHome=site==='home:cottage'||site==='home:workshop';
+const groundProfile=TerrainArt.groundProfile(W),shoreProfile=water?TerrainArt.shoreProfile(wet,W):null;
+// Far silhouettes belong to a distant ridge, and the nearer painted ground
+// occludes their roots. This fixes the apparent layer of trees suspended in air.
+if(edge||nearHome||glade){
+ const rr=random(178),farTrees=[],ridge=bands[bands.length-1];
+ for(let j=0;j<2;j++)for(let i=0;i<Math.round(38*canopy);i++){
+  const x=i/37*W+(rr()-.5)*(glade?120:46);
+  if(glade&&j===1&&x>360&&x<1240)continue;if(glade&&x>360&&x<1240&&rr()<.24)continue;
+  const y=Math.max(TerrainArt.profileY(ridge,x)+10,TerrainArt.profileY(groundProfile,x)-44+j*24+rr()*19);
+  const k=glade&&x>360&&x<1240?50+rr()*65:85+rr()*85;
+  farTrees.push([x,y,k,1000+i+j*41]);
+ }
+ g.save();g.globalAlpha=.58;farTrees.sort((a,b)=>a[1]-b[1]);for(const [x,y,k,seed] of farTrees)LandscapeArt.draw(g,season,'oak',x,y,k,seed,a,.73);g.restore();
+}
+const nearGround=shape([...groundProfile,[W,H],[0,H]]);fill(nearGround,gradient(0,550,0,H,[[0,tone(p.grass,.13)],[.42,tone(p.grass.map((n,i)=>n+[9,7,-11][i]))],[1,tone(p.grass.map((n,i)=>n*[.59,.72,.95][i]))]]));
 g.save();g.clip(nearGround);LandscapeArt.pigment(g,0,535,W,H-535,a,.93);g.restore();
 // Transparent washes of pigment across the ground plane, with distance-scaled brush texture.
 // Decorative only: no extra plants or changes to the census are created.
@@ -171,7 +204,7 @@ let buildings=structuresByView[site]||[];
 if(site==='meadow:dry_rise')buildings=TerrainArt.overlookBuildings(map,W);
 g.save();g.clip(nearGround);const pigment=random(294);for(let i=0;i<4600;i++){const x=pigment()*W,y=550+pigment()*350,q=(y-550)/350;oval(x,y,1+pigment()*8*q,.4+pigment()*1.8*q,i%2?'rgba(255,238,180,.08)':'rgba(46,70,37,.075)')}g.restore();
 // Far trees lie on the far bank; no trunks are placed on open water.
-const oakCount=floraCounts('woodland').oak||0, canopy=(state?.environment?.canopy??0)*Math.min(1,oakCount/3), edge=site==='woodland:edge', glade=site==='woodland:glade', meadow=site==='meadow:dry_rise', nearHome=site==='home:cottage'||site==='home:workshop';
+
 if(forest&&canopy>0){
  // Subtle soil and litter-colored pigments below the existing oak canopy,
  // not individual simulated fallen leaves or new species. Depth-scaled marks
@@ -189,37 +222,41 @@ if(forest&&canopy>0){
   oval(x,y,.6+rr()*3.0*q,.3+rr()*1.3*q,c);
  }g.restore();
 }
-const count=Math.round(canopy*(edge?100:glade?31:nearHome?53:forest?45:water?35:meadow?24:29));const trees=[];
-// Far woodland silhouettes use the same seasonal cels, never permanent painted trees.
-if(edge||nearHome||glade){const rr=random(178);g.save();g.globalAlpha=.54;for(let j=0;j<2;j++){for(let i=0;i<Math.round(38*canopy);i++){const x=i/37*W+(rr()-.5)*(glade?120:46);if(glade&&j===1&&x>360&&x<1240)continue;if(glade&&x>360&&x<1240&&rr()<.24)continue;const y=455+j*36+rr()*(glade?40:22);const k=glade&&x>360&&x<1240?50+rr()*65:85+rr()*85;LandscapeArt.draw(g,season,'oak',x,y,k,1000+i+j*41,a,.6);}}g.restore();}
-
+const count=Math.round(canopy*(edge?100:glade?31:nearHome?53:forest?45:water?35:meadow?24:29));const trees=[],understorey=[];
 const treeRandom=random(4179+views.findIndex(v=>v[0]===site)*167);
 const mappedWoodland=meadow||water||site==='home:greenhouse';
-if(mappedWoodland){const slots=TerrainArt.woodlandSlots(map,site,TerrainArt.viewBearing(site),W,TerrainArt.viewFov(site));for(const t of slots.slice(0,Math.round(Math.min(slots.length,30)*canopy)))if(buildings.every(b=>treeClear(t.x,t.y,t.height,b)))trees.push([t.x,t.y,t.height,t.seed,.58]);}
+if(mappedWoodland){const slots=TerrainArt.woodlandSlots(map,site,TerrainArt.viewBearing(site),W,TerrainArt.viewFov(site));for(const t of slots.slice(0,Math.round(Math.min(slots.length,30)*canopy))){
+ const q=clamp((t.y-455)/130),root=TerrainArt.rootedTree(groundProfile,t.x,q,t.height,water?45:58,shoreProfile);
+ if(buildings.every(b=>treeClear(root.x,root.y,root.height,b)))trees.push([root.x,root.y,root.height,t.seed,.58]);
+}}
 for(let i=0;i<(mappedWoodland?0:count);i++){let x,y,k;
  if(edge){ // Dense, overlapping woodland with a narrow trail opening, rather than a broad clearing.
    const side=i%2===0;
    // The first existing tree slots become close foreground framing trees;
    // the same count still falls with woodland canopy and living oak count.
    if(i<3){x=side?75+treeRandom()*155:1360+treeRandom()*145;y=680+treeRandom()*52;k=505+treeRandom()*175;}
-   else{x=i%4===0?treeRandom()*W:side?treeRandom()*680:940+treeRandom()*660;y=420+treeRandom()*290;k=90+treeRandom()*295;}
+   else{x=i%4===0?treeRandom()*W:side?treeRandom()*680:940+treeRandom()*660;const q=treeRandom(),root=TerrainArt.rootedTree(groundProfile,x,q,90+treeRandom()*295,142);y=root.y;k=root.height;}
    if(y>550&&Math.abs(x-790)<155)continue;
- }else if(glade){const side=i%2===0;x=side?treeRandom()*350:1250+treeRandom()*350;y=480+treeRandom()*175;k=70+treeRandom()*275;if(i<2){x=side?85:1515;y=682;k=425+treeRandom()*110;}}
- else if(nearHome){x=treeRandom()*W;y=420+treeRandom()*215;k=65+treeRandom()*230;}
- else{x=water?(i%3===0?1080+treeRandom()*520:treeRandom()*650):treeRandom()*W;y=water?470+treeRandom()*107:480+treeRandom()*155;k=water?55+treeRandom()*125:70+treeRandom()*175;}
+ }else if(glade){const side=i%2===0;x=side?treeRandom()*350:1250+treeRandom()*350;const q=treeRandom(),root=TerrainArt.rootedTree(groundProfile,x,q,70+treeRandom()*275,103);y=root.y;k=root.height;if(i<2){x=side?85:1515;y=682;k=425+treeRandom()*110;}}
+ else if(nearHome){x=treeRandom()*W;const q=treeRandom(),root=TerrainArt.rootedTree(groundProfile,x,q,85+Math.pow(treeRandom(),.86)*335,82);y=root.y;k=root.height;}
+ else{x=treeRandom()*W;const q=treeRandom(),root=TerrainArt.rootedTree(groundProfile,x,q,70+treeRandom()*175,77,shoreProfile);y=root.y;k=root.height;}
  if(buildings.every(b=>treeClear(x,y,k,b)))trees.push([x,y,k,i+931,water?.43:clamp((650-y)/450)]);
-}trees.sort((a,b)=>a[1]-b[1]);for(const v of trees)treeArt(...v);
+}
 if(edge||nearHome||glade){
  // Understorey greenery represents the locally modeled ferns, not an
  // additional, permanently present population of decorative shrubs.
  const hab=map?.sites?.find(v=>v.id===site)?.habitat||'woodland',ferns=floraCounts(hab).fern||0;
- for(let i=0;i<Math.min(edge?55:35,ferns*20);i++){const x=rand()*W,y=540+rand()*115,k=20+rand()*65;if((edge&&Math.abs(x-790)<145)||(glade&&x>365&&x<1235)||buildings.some(b=>!treeClear(x,y,k,b)))continue;LandscapeArt.draw(g,season,'fern',x,y,k,1700+i,a,.18)}
+ for(let i=0;i<Math.min(edge?55:35,ferns*20);i++){const x=rand()*W,y=TerrainArt.profileY(groundProfile,x)+10+rand()*85,k=20+rand()*65;if((edge&&Math.abs(x-790)<145)||(glade&&x>365&&x<1235)||buildings.some(b=>!treeClear(x,y,k,b)))continue;understorey.push([x,y,k,'fern',1700+i])}
 }
-if(water){const sedges=floraCounts('wetland').sedge||0;for(let i=0;i<Math.min(160,sedges*65);i++){const x=rand()*W,y=(wet?590:580)+rand()*22;if(Math.sin(x*.013)+Math.cos(x*.021)>.5)continue;tuft(x,y,22+rand()*54,'sedge',i+500);}const wp=waterShape(wet);const clarity=clamp(state?.environment?.aquatic?.[wet?'wetland':'pond']?.clarity??.85);const reflection=document.createElement('canvas');reflection.width=W;reflection.height=H;reflection.getContext('2d').drawImage(layer,0,0);fill(wp,gradient(0,520,0,H,[[0,tone([168,218,202],.20)],[.35,tone(wet?[96,172,147]:[66,188,192],.1)],[1,tone(wet?[40,118,125]:[35,125,171])]]));g.save();g.clip(wp);g.save();g.filter='blur(1px)';for(const band of TerrainArt.reflectionBands(H,wet?600:592,4)){g.globalAlpha=.40*clarity*(1-a.rain*.55)*band.alpha;g.drawImage(reflection,0,band.sy,W,4,band.dx,band.y,W,4.5);}g.restore();stroke(shoreLine(wet),'rgba(190,194,144,.16)',19);stroke(shoreLine(wet),'rgba(221,228,190,.16)',3);for(let i=0;i<420;i++){const y=535+rand()*365,x=rand()*W,l=8+rand()*80*(y-490)/400;oval(x,y,l,1+rand()*2,i%2?'rgba(223,235,209,.09)':'rgba(29,75,81,.12)')}g.restore();if(wet){for(const [x,y,rx,ry] of wetIslands()){oval(x,y,rx,ry,tone([147,148,94]));for(let i=0;i<Math.min(38,floraCounts('wetland').sedge*19||0);i++){let q=rand()*TAU,r=Math.sqrt(rand());tuft(x+Math.cos(q)*rx*r,y+Math.sin(q)*ry*r,18+rand()*46,'sedge',i+Math.round(x))}}}else{const bank=pondBank();g.save();g.clip(wp);stroke(nearShore(),'rgba(167,176,133,.24)',20);stroke(nearShore(),'rgba(226,220,168,.22)',3);g.restore();fill(bank,gradient(0,770,0,H,[[0,tone([157,155,105])],[.2,tone(p.grass)],[1,tone(p.grass.map(n=>n*.8))]]));g.save();g.clip(bank);for(let i=0;i<150;i++){let x=rand()*W,y=775+rand()*125;if(g.isPointInPath(bank,x,y)){if(i%8===0)oval(x,y,5+rand()*9,2+rand()*4,tone([141,137,116]));else if(floraCounts('wetland').sedge)tuft(x,y,16+rand()*45,'sedge',i+111)}}g.restore()}if(!wet){const weed=floraCounts('pond').pondweed||0;g.save();g.clip(wp);const waterOnly=new Path2D();waterOnly.rect(0,0,W,H);waterOnly.addPath(pondBank());g.clip(waterOnly,'evenodd');for(let i=0;i<Math.min(120,weed*45);i++){const x=rand()*W,y=630+rand()*165;if(Math.sin(x*.015)+Math.cos(y*.04)<.7)continue;g.save();g.globalAlpha=.36*clarity;tuft(x,y,16+rand()*31,'pondweed',i+8121);g.restore();}g.restore();
+if(water){trees.sort((a,b)=>a[1]-b[1]);for(const v of trees)treeArt(...v);const sedges=floraCounts('wetland').sedge||0;for(let i=0;i<Math.min(160,sedges*65);i++){const x=rand()*W,y=(wet?590:580)+rand()*22;if(Math.sin(x*.013)+Math.cos(x*.021)>.5)continue;tuft(x,y,22+rand()*54,'sedge',i+500);}const wp=waterShape(wet);const clarity=clamp(state?.environment?.aquatic?.[wet?'wetland':'pond']?.clarity??.85);const reflection=document.createElement('canvas');reflection.width=W;reflection.height=H;reflection.getContext('2d').drawImage(layer,0,0);fill(wp,gradient(0,520,0,H,[[0,tone([168,218,202],.20)],[.35,tone(wet?[96,172,147]:[66,188,192],.1)],[1,tone(wet?[40,118,125]:[35,125,171])]]));g.save();g.clip(wp);g.save();g.filter='blur(1px)';for(const band of TerrainArt.reflectionBands(H,wet?600:592,4)){g.globalAlpha=.40*clarity*(1-a.rain*.55)*band.alpha;g.drawImage(reflection,0,band.sy,W,4,band.dx,band.y,W,4.5);}g.restore();stroke(shoreLine(wet),'rgba(190,194,144,.16)',19);stroke(shoreLine(wet),'rgba(221,228,190,.16)',3);for(let i=0;i<420;i++){const y=535+rand()*365,x=rand()*W,l=8+rand()*80*(y-490)/400;oval(x,y,l,1+rand()*2,i%2?'rgba(223,235,209,.09)':'rgba(29,75,81,.12)')}g.restore();if(wet){for(const [x,y,rx,ry] of wetIslands()){oval(x,y,rx,ry,tone([147,148,94]));for(let i=0;i<Math.min(38,floraCounts('wetland').sedge*19||0);i++){let q=rand()*TAU,r=Math.sqrt(rand());tuft(x+Math.cos(q)*rx*r,y+Math.sin(q)*ry*r,18+rand()*46,'sedge',i+Math.round(x))}}}else{const bank=pondBank();g.save();g.clip(wp);stroke(nearShore(),'rgba(167,176,133,.24)',20);stroke(nearShore(),'rgba(226,220,168,.22)',3);g.restore();fill(bank,gradient(0,770,0,H,[[0,tone([157,155,105])],[.2,tone(p.grass)],[1,tone(p.grass.map(n=>n*.8))]]));g.save();g.clip(bank);for(let i=0;i<150;i++){let x=rand()*W,y=775+rand()*125;if(g.isPointInPath(bank,x,y)){if(i%8===0)oval(x,y,5+rand()*9,2+rand()*4,tone([141,137,116]));else if(floraCounts('wetland').sedge)tuft(x,y,16+rand()*45,'sedge',i+111)}}g.restore()}if(!wet){const weed=floraCounts('pond').pondweed||0;g.save();g.clip(wp);const waterOnly=new Path2D();waterOnly.rect(0,0,W,H);waterOnly.addPath(pondBank());g.clip(waterOnly,'evenodd');for(let i=0;i<Math.min(120,weed*45);i++){const x=rand()*W,y=630+rand()*165;if(Math.sin(x*.015)+Math.cos(y*.04)<.7)continue;g.save();g.globalAlpha=.36*clarity;tuft(x,y,16+rand()*31,'pondweed',i+8121);g.restore();}g.restore();
   const foreground=pondBank();g.save();g.clip(foreground);for(let i=0;i<Math.min(64,sedges*24);i++){const x=i%2?rand()*420:W-rand()*420,y=800+rand()*100;tuft(x,y,35+rand()*115,'sedge',i+2931);}g.restore();}if(wet)trail(true,[750,594],800,8,130)
  }else{const paths=[];g.save();g.clip(nearGround);
-if(buildings.length>1){const aa=doorAnchor(buildings[0]),bb=doorAnchor(buildings[1]);const wide=site==='meadow:dry_rise'?12:20;const link=footpath(aa,bb,Math.max(5,buildings[0][2]*.065),Math.max(4,buildings[1][2]*.065),site==='meadow:dry_rise'?40:105,412);paths.push(link.path);const join=link.points[24];paths.push(trail(false,join,800,wide,site==='meadow:dry_rise'?54:82));}
-else if(buildings.length){const b=buildings[0];paths.push(trail(false,doorAnchor(b),800,Math.max(3,b[2]*.07),85));}
+if(buildings.length>1){
+ const aa=doorAnchor(buildings[0]),bb=doorAnchor(buildings[1]),wide=site==='meadow:dry_rise'?12:20;
+ const link=footpath(aa,bb,Math.max(6,buildings[0][2]*.105),Math.max(5,buildings[1][2]*.105),site==='meadow:dry_rise'?40:105,412,false);
+ paths.push(link.path);const join=link.points[24];paths.push(trail(false,join,800,wide,site==='meadow:dry_rise'?54:82,false));
+ connectedPaths(paths);
+}else if(buildings.length){const b=buildings[0];paths.push(trail(false,doorAnchor(b),800,Math.max(3,b[2]*.105),85));}
 else paths.push(trail(false,[750,620],800,5,site==='woodland:edge'?85:120));
 g.restore();
 // Leaves filter daylight onto existing terrain and paths. These soft,
@@ -254,8 +291,18 @@ if(plantTotal){const fringe=random(9021+views.findIndex(v=>v[0]===site)*83);for(
 // Use the same ground anchor for architectural and plant occlusion. Distant
 // tufts render behind walls, near tufts can overlap their base naturally.
 function paintBuilding(b){building(...b);const [x,y,k]=b;const rr=random(500+Math.round(x));for(let i=0;i<12;i++){const xx=x+rr()*k,yy=y+k*.02+rr()*k*.025;if(Math.abs(xx-doorAnchor(b)[0])<k*.16||paths.some(path=>g.isPointInPath(path,xx,yy)))continue;if(i%3===0)oval(xx,yy,k*.025,k*.011,tone([131,127,105]));else if(plantTotal)tuft(xx,yy,k*(.024+rr()*.035),types[0][0]==='clover'||types[0][0]==='goldenrod'?'forb':types[0][0],i+500)} }
-const sceneEntries=[...candidates.map(v=>({y:v[1],plant:v})),...buildings.map(v=>({y:v[1],building:v}))];
-sceneEntries.sort((a,b)=>a.y-b.y);for(const entry of sceneEntries){if(entry.building)paintBuilding(entry.building);else tuft(...entry.plant);}
+const offPath=v=>!paths.some(path=>g.isPointInPath(path,v[0],v[1]));
+const sceneEntries=[
+ ...candidates.map(v=>({y:v[1],plant:v})),
+ ...understorey.filter(offPath).map(v=>({y:v[1],plant:v})),
+ ...trees.filter(offPath).map(v=>({y:v[1],tree:v})),
+ ...buildings.map(v=>({y:v[1],building:v}))
+];
+// Paint all vegetation/buildings from far to near. A distant fern cannot
+// be painted onto a foreground trunk, and roots cannot occupy a trail.
+sceneEntries.sort((a,b)=>a.y-b.y);for(const entry of sceneEntries){
+ if(entry.building)paintBuilding(entry.building);else if(entry.tree)treeArt(...entry.tree);else tuft(...entry.plant);
+}
 }
 // Light through the existing canopy: no fixed glowing creatures or made-up detections.
 if(forest&&canopy>0&&a.alt>5&&!a.rain){

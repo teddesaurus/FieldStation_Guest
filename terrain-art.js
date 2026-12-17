@@ -33,6 +33,31 @@ const TerrainArt=(()=>{
   }
   return bands;
  }
+ // A single sampled ground contour drives both the paint and visual root anchors.
+ // The contour is intentionally illustrative, not a new geographic elevation model.
+ function curveProfile(curves,width=1600){
+  const points=[];
+  for(const [index,[a,b,c,d]] of curves.entries())for(let i=index?1:0;i<=64;i++){
+   const t=i/64,u=1-t,blend=(k)=>u*u*u*a[k]+3*u*u*t*b[k]+3*u*t*t*c[k]+t*t*t*d[k];
+   points.push([blend(0)*width/1600,blend(1)]);
+  }return points;
+ }
+ function groundProfile(width=1600){return curveProfile([[[0,580],[430,540],[620,580],[800,555]],[[800,555],[1120,550],[1420,583],[1600,560]]],width);}
+ function shoreProfile(wet,width=1600){return curveProfile(wet?[[[0,642],[330,604],[535,590],[760,600]],[[760,600],[1120,573],[1400,606],[1600,646]]]:[[[0,690],[118,642],[390,587],[672,592]],[[672,592],[1100,562],[1435,614],[1600,674]]],width);}
+ function profileY(points,x){
+  if(!points.length)return 0;
+  if(x<=points[0][0])return points[0][1];if(x>=points[points.length-1][0])return points[points.length-1][1];
+  let lo=0,hi=points.length-1;
+  while(hi-lo>1){const mid=(lo+hi)>>1;if(points[mid][0]<=x)lo=mid;else hi=mid;}
+  const [ax,ay]=points[lo],[bx,by]=points[hi];return ay+(by-ay)*(x-ax)/(bx-ax);
+ }
+ function rootedTree(profile,x,depth,height,span=90,shore=null){
+  const surface=profileY(profile,x),d=clamp(depth,0,1);
+  const landEnd=shore?profileY(shore,x)-9:surface+span+8;
+  // A root is always inside the visible surface, not on the sky side of its crest.
+  // Small variations in height maintain an organic canopy rather than a strict grid.
+  return {x,y:surface+Math.max(0,Math.min(landEnd-surface,8+d*span)),height:height*(.82+.18*d)};
+ }
  // A schematic camera: visible woodland footprint, not individual tree locations.
  // Angles increase clockwise from north. Looking south, west is on the right.
  function bearingPoint(loc,x,y,bearing,width=1600,fov=94){
@@ -99,6 +124,6 @@ const TerrainArt=(()=>{
   const q=d/(1.16-.16*d),scale=(room==='attic'?105:119)+(room==='attic'?65:104)*q;
   return {x:W/2+(u-.5)*W*(.82+.13*q),y:(room==='attic'?650:620)+q*(room==='attic'?230:268),scale,d:q};
  }
- return {sampler,ridges,reflectionBands,bearingPoint,woodlandSlots,atmosphere,viewBearing,viewFov,overlookBuildings,roomPoint};
+ return {sampler,ridges,reflectionBands,bearingPoint,woodlandSlots,atmosphere,viewBearing,viewFov,overlookBuildings,roomPoint,groundProfile,shoreProfile,profileY,rootedTree};
 })();
 if(typeof module!=='undefined')module.exports=TerrainArt;
