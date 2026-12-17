@@ -69,7 +69,30 @@ function cottageFlowers(x,y,k,depth){
 // Fixture state is available only on the operator's full-state projection. Never fetch
 // private endpoints from this shared renderer, and never infer light from resident activity.
 function exteriorLights(s,kind){return !!s?.home?.objects?.some(o=>o.structure===kind&&['studio','workroom'].includes(o.room)&&o.state?.on===true&&(o.affordance==='light'||o.id==='hearth-fireplace'));}
-function building(x,y,k,kind,depth=0){shadow(x+k*.58,y,k*.73,k*.11);oval(x+k*.53,y+k*.004,k*.62,k*.026,'rgba(34,48,31,.24)');LandscapeArt.architecture(g,kind,x,y,k,atmos,depth,exteriorLights(state,kind));if(kind==='cottage')cottageFlowers(x,y,k,depth);}
+// The ground footprint uses the architecture cel's front width (400), side
+// depth (88) and recession (52), rather than an unrelated oval below the facade.
+function building(x,y,k,kind,depth=0){
+ const a=atmos,contact=(.34+.14*a.day)*(1-depth*.6);
+ const footprint=shape([[x,y],[x+k,y],[x+k*1.22,y-k*.13],[x+k*.22,y-k*.13]]);
+ // Soft cast shadow and soil-toned pigment around the footing. Contact is
+ // fixed to the wall; the diffuse cast shadow shifts with the sun.
+ const shift=-a.dir*k*(.15+.12*(1-a.day))*(1-a.rain*.65);
+ washOval(x+k*.59+shift,y-k*.045,k*.82,k*.20,[[0,`rgba(42,60,45,${contact*.74})`],[.52,`rgba(45,70,42,${contact*.36})`],[1,'rgba(53,73,44,0)']]);
+ g.save();g.filter=`blur(${Math.max(1,k*.018)}px)`;fill(footprint,`rgba(34,48,31,${contact})`);
+ stroke(footprint,`rgba(57,58,36,${contact*.68})`,k*.072);g.restore();
+ // A close footing seam follows both front and side, including the far corner.
+ const seam=new Path2D();seam.moveTo(x-k*.006,y+k*.004);seam.lineTo(x+k,y+k*.004);seam.lineTo(x+k*1.22,y-k*.13);
+ g.save();g.filter=`blur(${Math.max(.7,k*.004)}px)`;stroke(seam,`rgba(43,48,30,${contact*.82})`,Math.max(1.5,k*.023));g.restore();
+ LandscapeArt.architecture(g,kind,x,y,k,a,depth,exteriorLights(state,kind));if(kind==='cottage')cottageFlowers(x,y,k,depth);
+ // Small, irregular marks soften the hard foundation/ground boundary. Pure
+ // texture, not new specimens, and the door and path remain unobstructed.
+ const rr=random(219+Math.round(x)),door=x+k*.5;
+ for(let i=0;i<32;i++){
+  const xx=x+k*(.018+rr()*.964),yy=y+k*(.005+rr()*.040);
+  if(Math.abs(xx-door)<k*.18)continue;
+  oval(xx,yy,Math.max(.6,k*(.004+rr()*.014)),Math.max(.4,k*(.002+rr()*.004)),i%3===0?`rgba(158,133,87,${.18*a.light})`:`rgba(63,76,42,${.20*a.light})`);
+ }
+}
 // Ground-plane paths end at a real visual anchor rather than the skyline.
 function trail(board=false,anchor=[750,625],end=800,far=7,near=170){
  const [x,y]=anchor,depth=H-y, bend=site==='woodland:glade'?-95:85,p=new Path2D();
@@ -95,7 +118,7 @@ const structuresByView={
  'home:greenhouse':[[415,650,300,'greenhouse',0],[1120,644,155,'shed',.12]],
  'meadow:dry_rise':[]
 };
-function doorAnchor(b){return [b[0]+b[2]*(b[3]==='greenhouse'?.50:.515),b[1]+b[2]*(b[3]==='greenhouse'?0:.035)]}
+function doorAnchor(b){return [b[0]+b[2]*.50,b[1]+b[2]*(b[3]==='greenhouse'?0:.035)]}
 function treeClear(x,y,k,b){const [bx,by,bk]=b;return y<by-bk*.12||x+k*.58<bx-bk*.12-16||x-k*.58>bx+bk*1.32+16}
 function footpath(a,b,wa,wb,bend,seed){
  const r=random(seed),points=[],left=[],right=[];

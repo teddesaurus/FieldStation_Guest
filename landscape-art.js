@@ -4,7 +4,7 @@
    distance haze and mirroring remain functions of the shared renderer.
    Procedural cels are retained as offline fallbacks and for dormant ground flora. */
 const LandscapeArt=(()=>{
- const cache=new Map(),TAU=Math.PI*2;
+ const cache=new Map(),groundAnchors=new WeakMap(),TAU=Math.PI*2;
  const palettes={spring:[[28,83,67],[49,128,63],[99,170,66],[207,218,103]],summer:[[19,70,63],[38,111,59],[95,157,56],[189,202,77]],autumn:[[100,59,62],[169,80,43],[216,128,49],[255,205,101]],winter:[[64,72,104],[104,116,145],[153,170,178],[218,221,207]]};
  function rng(seed){return()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;}}
  function color(c,n=0,a=1){return `rgba(${c.map(v=>Math.max(0,Math.min(255,Math.round(v+n)))).join(',')},${a})`;}
@@ -12,7 +12,7 @@ const LandscapeArt=(()=>{
  function stroke(g,pts,c,w){g.beginPath();g.moveTo(...pts[0]);g.bezierCurveTo(...pts[1],...pts[2],...pts[3]);g.strokeStyle=c;g.lineWidth=w;g.lineCap='round';g.stroke();}
  function dab(g,x,y,rx,ry,angle,c){g.save();g.translate(x,y);g.rotate(angle);g.beginPath();g.ellipse(0,0,Math.max(.2,rx),Math.max(.2,ry),0,0,TAU);g.fillStyle=c;g.fill();g.restore();}
  function leaf(g,x,y,r,angle,c){g.save();g.translate(x,y);g.rotate(angle);g.beginPath();g.moveTo(-r,0);g.quadraticCurveTo(-r*.1,-r*.82,r,0);g.quadraticCurveTo(r*.12,r*.7,-r,0);g.fillStyle=c;g.fill();g.restore();}
- function oak(s,variant){const c=surface(480,560),g=c.getContext('2d'),r=rng(4189+variant*673),p=palettes[s]||palettes.spring;const base=540,center=240,lean=(variant-1.5)*13;
+ function oak(s,variant){const c=surface(480,560),g=c.getContext('2d'),r=rng(4189+variant*673),p=palettes[s]||palettes.spring;const base=540,center=240,lean=(variant-1.5)*13;groundAnchors.set(c,base);
   const branches=[];for(let i=0;i<9;i++){let side=i%2?1:-1,dx=side*(40+r()*110),yy=120+r()*180;branches.push({x:center+lean+dx,y:yy,w:5+r()*10,rx:55+r()*24,ry:43+r()*23});}
   // An irregular rooted trunk and its whole branching silhouette.
   for(let i=0;i<6;i++){let dx=(i-2.5)*11;stroke(g,[[center+dx,base-1],[center+dx*.5,base-25],[center,base-45],[center,base-95]],'#66553e',4+r()*7);}
@@ -29,7 +29,7 @@ const LandscapeArt=(()=>{
   }
   return c;
  }
- function plant(s,kind,variant){const c=surface(160,160),g=c.getContext('2d'),r=rng(982+variant*93+kind.length*517),p=palettes[s]||palettes.spring;const x=80,y=149;
+ function plant(s,kind,variant){const c=surface(160,160),g=c.getContext('2d'),r=rng(982+variant*93+kind.length*517),p=palettes[s]||palettes.spring;const x=80,y=149;groundAnchors.set(c,y);
   if(kind==='fern'){for(let i=0;i<8;i++){const dx=(i-3.5)*15,ht=70+r()*62;stroke(g,[[x,y],[x+dx*.16,y-ht*.4],[x+dx*.62,y-ht*.8],[x+dx,y-ht]],color(p[1]),2);for(let j=1;j<=12;j++){let t=j/13,xx=x+dx*t*t,yy=y-ht*t,sz=12*Math.sin(t*Math.PI)*(.7+r()*.4);for(const side of [-1,1])leaf(g,xx+side*sz*.6,yy-3,sz,side*.7+dx*.006,color(p[j%3===0?2:1],r()*20));}}}
   else if(kind==='pondweed'){for(let i=0;i<6;i++){const dx=(i-2.5)*17,ht=62+r()*72;stroke(g,[[x,y],[x+dx*.3,y-ht*.35],[x+dx*.75,y-ht*.8],[x+dx,y-ht]],color(p[1],-8,.85),1.6);
    for(let j=2;j<8;j++){let t=j/8,side=j%2?1:-1,xx=x+dx*t,yy=y-ht*t;leaf(g,xx+side*8,yy,11+r()*7,side*.43-.25,color(p[j%3],r()*12,.74));}}}
@@ -60,17 +60,31 @@ const LandscapeArt=(()=>{
   const width=img.naturalWidth*scale*(.91+variant*.027)*(story&&tall&&['autumn','winter'].includes(season)?.78:1),height=img.naturalHeight*scale;
   // Vary the crown width slightly and retain the invariant ground anchor.
   g.imageSmoothingQuality='high';
-  const anchor=story?.5:tall?({spring:.464,summer:.481,autumn:.453,winter:.485}[season]??.47):.5;
+  const anchor=story?(tree?({spring:tall?.497:.508,summer:tall?.497:.508,autumn:.498,winter:.486}[season]??.5):.5):tall?({spring:.464,summer:.481,autumn:.453,winter:.485}[season]??.47):.5;
   if(story&&tree&&season==='summer')g.filter='brightness(.89) saturate(1.12) hue-rotate(7deg)';
-  g.drawImage(img,c.width/2-width*anchor,c.height-height-2,width,height);return c;
+  g.drawImage(img,c.width/2-width*anchor,c.height-height-2,width,height);groundAnchors.set(c,c.height-2-height*.012);return c;
  }
  function cel(season,kind,seed){const v=((seed%4)+4)%4,key=`${season}:${kind}:${v}`;
   if(!cache.has(key))cache.set(key,paintedCel(season,kind,v)||(kind==='oak'?oak(season,v):plant(season,kind,v)));return cache.get(key);
  }
+ function groundContact(g,kind,x,y,k,atmos,depth){
+  if(kind==='pondweed'||k<10)return;
+  const tree=kind==='oak',strength=(.23+.14*atmos.day)*(1-.45*depth);
+  const rx=k*(tree?.30:.25),ry=Math.max(.7,k*(tree?.046:.065));
+  // A compact, attached contact shadow is independent of the sun's azimuth.
+  // Broad cast shadows are a separate light effect; neither is a new organism.
+  g.save();g.translate(x,y);g.scale(rx,ry);
+  const gr=g.createRadialGradient(0,0,0,0,0,1);
+  gr.addColorStop(0,`rgba(45,54,36,${strength*(tree?1.15:.66)})`);
+  gr.addColorStop(.40,`rgba(49,59,39,${strength*(tree?.75:.32)})`);
+  gr.addColorStop(1,'rgba(49,59,39,0)');
+  g.fillStyle=gr;g.fillRect(-1,-1,2,2);g.restore();
+ }
  function draw(g,season,kind,x,y,k,seed,atmos,depth=0){const c=cel(season,kind,seed),w=k*c.width/c.height;
+  groundContact(g,kind,x,y,k,atmos,depth);
   const lightKey=[season,atmos.light,atmos.day,atmos.rain,atmos.haze.join(',')].join(':');if(lastLight!==lightKey){litCache.clear();lastLight=lightKey;}
   const d=Math.round(Math.max(0,Math.min(1,depth))*4)/4,key=[kind,seed%4,d].join(':');if(!litCache.has(key)){const t=surface(c.width,c.height),q=t.getContext('2d');q.filter=`brightness(${.40+.66*atmos.light}) saturate(${.83+.49*atmos.day})`;q.drawImage(c,0,0);q.filter='none';q.globalCompositeOperation='source-atop';let wash=q.createLinearGradient(0,0,t.width*.75,t.height);wash.addColorStop(0,`rgba(255,231,138,${.17*atmos.day*(1-atmos.rain)})`);wash.addColorStop(.55,'rgba(170,219,142,0)');wash.addColorStop(1,`rgba(37,75,114,${.21*(.5+.5*atmos.day)})`);q.fillStyle=wash;q.fillRect(0,0,t.width,t.height);if(d){q.fillStyle=color(atmos.haze,0,d*.48);q.fillRect(0,0,t.width,t.height);}litCache.set(key,t);}
-  g.save();g.translate(x,y);if(seed%2)g.scale(-1,1);g.drawImage(litCache.get(key),-w/2,-k,w,k);g.restore();}
+  g.save();g.translate(x,y);if(seed%2)g.scale(-1,1);g.drawImage(litCache.get(key),-w/2,-k*(groundAnchors.get(c)??c.height)/c.height,w,k);g.restore();}
 
  // Architecture uses one common ground anchor. The cel has no mutable vegetation,
  // inventory, or people baked into it; illumination is applied at composition time.
