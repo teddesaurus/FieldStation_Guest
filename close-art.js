@@ -1,10 +1,10 @@
 /* Pure painter. Scene coordinates are representative, not organism measurements. */
 (function(g){
 'use strict';
-const ROOT='/close-art/', names=['floor','bank','trunk','leaf','seedling','fungus','worm','deadwood','mouse','pondweed','frog','snail','dragonfly','nymph','sedge'];
+const ROOT='./close-art/', names=['floor','bank','trunk','leaf','seedling','fungus','worm','deadwood','mouse','pondweed','frog','snail','dragonfly','nymph','sedge'];
 const paths=Object.fromEntries(names.map(n=>[n,ROOT+n+'.webp']));
-for(const n of ['fern','grass','clover','goldenrod'])paths[n]='/landscape-art/'+n+'-story.webp';
-for(const n of ['spring','summer','autumn','winter'])paths['oak-'+n]='/landscape-art/oak-story-'+(['spring','summer'].includes(n)?'tall':n)+'.webp';
+for(const n of ['fern','grass','clover','goldenrod'])paths[n]='./landscape-art/'+n+'-story.webp';
+for(const n of ['spring','summer','autumn','winter'])paths['oak-'+n]='./landscape-art/oak-story-'+(['spring','summer'].includes(n)?'tall':n)+'.webp';
 const hash=(x)=>{let h=2166136261;for(const c of String(x))h=Math.imul(h^c.charCodeAt(0),16777619);h^=h>>>16;h=Math.imul(h,0x7feb352d);h^=h>>>15;h=Math.imul(h,0x846ca68b);h^=h>>>16;return (h>>>0)/4294967296};
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 const point=(o,water)=>{let r=hash(o.id+'x'),q=hash(o.id+'y');

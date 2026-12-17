@@ -45,7 +45,7 @@ const LandscapeArt=(()=>{
  // The fixed source URLs contain no world identifiers or visitor-specific data.
  const ready=Promise.all(artFiles.map(([key,file])=>new Promise(resolve=>{
   if(typeof Image==='undefined'){resolve();return;}
-  const img=new Image();img.onload=()=>{paintings.set(key,img);cache.clear();litCache.clear();artRevision++;resolve()};img.onerror=()=>resolve();img.src='/landscape-art/'+file;
+  const img=new Image();img.onload=()=>{paintings.set(key,img);cache.clear();litCache.clear();artRevision++;resolve()};img.onerror=()=>resolve();img.src='./landscape-art/'+file;
  })));
  function paintedCel(season,kind,variant){
   const tree=kind==='oak';

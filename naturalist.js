@@ -3,15 +3,15 @@ const root=document.getElementById('content'),statusLine=document.getElementById
 const pretty=v=>String(v??'unknown').replaceAll('_',' ');
 const node=(t,text,cls)=>{const n=document.createElement(t);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n};
 const q=new URLSearchParams(location.search),key=q.get('species'),selected=q.get('id');
-const href=(sp,id)=>'/naturalist?species='+encodeURIComponent(sp)+(id==null?'':'&id='+encodeURIComponent(id));
+const href=(sp,id)=>'./naturalist.html?species='+encodeURIComponent(sp)+(id==null?'':'&id='+encodeURIComponent(id));
 function link(sp,id,text){let a=node('a',text);a.href=href(sp,id);return a}
 // Illustrations are representative reference art, never specimen photographs or census evidence.
 function plate(sp,lazy=false){
  const i=node('img',undefined,'plate');
  i.alt='Watercolor reference study of '+sp.title;i.decoding='async';i.width=sp.key==='oak'?1041:512;i.height=sp.key==='oak'?1380:512;if(lazy)i.loading='lazy';
- const original='/species-plates/'+sp.key+'.svg';
+ const original='./species-plates/'+sp.key+'.svg';
  i.addEventListener('error',()=>{i.alt='Ink-and-wash reference study of '+sp.title;i.src=original},{once:true});
- i.src='/species-plates/'+sp.key+'-study.webp';return i
+ i.src='./species-plates/'+sp.key+'-study.webp';return i
 }
 function plateFigure(sp){
  const fig=node('figure',undefined,'plate-figure');
@@ -55,7 +55,7 @@ function pageTurns(catalog, index){
         a.append(node('span',direction==='previous'?'← Previous page':'Next page →','turn-label'),node('strong',other.title));return a;
     }
     const middle=node('div',undefined,'page-index');
-    const indexLink=node('a','Notebook index');indexLink.href='/naturalist';
+    const indexLink=node('a','Notebook index');indexLink.href='./naturalist.html';
     middle.append(node('span',`Entry ${index+1} of ${catalog.length}`,'meta'),indexLink);
     bar.append(turn(catalog[index-1],'previous'),middle,turn(catalog[index+1],'next'));return bar;
 }

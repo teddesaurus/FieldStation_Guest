@@ -9,7 +9,7 @@ if(typeof location!=='undefined'){
  const requested=new URLSearchParams(location.search).get('site');
  const found=views.find(v=>v[0]===requested);
  if(found){site=found[0];$('view').value=site;$('place').textContent=found[1];
-  const link=$('close-link');if(link)link.href=/^(woodland|pond|wetland):/.test(site)?'/close?site='+encodeURIComponent(site):'/close';}
+  const link=$('close-link');if(link)link.href=/^(woodland|pond|wetland):/.test(site)?'./close.html?site='+encodeURIComponent(site):'./close.html';}
 }
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 function random(seed){let n=seed>>>0;return()=>{n=(Math.imul(n,1664525)+1013904223)>>>0;return n/4294967296}}
@@ -259,7 +259,7 @@ if(!water&&a.alt>5&&!rain&&site.startsWith('woodland')&&(s?.environment?.canopy?
 if(!water&&Object.values(floraCounts(habitat)).some(n=>n>0)){for(let i=0;i<38;i++){let x=i%2?35+r()*360:1230+r()*350,y=770+r()*130,k=15+r()*38;stroke(curve(x,y,x,y-k*.4,x+Math.sin(t*.8+i)*6,y-k*.8,x+Math.sin(t*.8+i)*9,y-k),tone(palettes[season].grass.map(n=>n*.7)),1.4)}}
 }
 // A neutral upright bear, shown only at a public outdoor viewpoint in the test world.
-const bearSprite=new Image();bearSprite.src='/bear-sprite.png';bearSprite.onload=()=>redraw();
+const bearSprite=new Image();bearSprite.src='./bear-sprite.png';bearSprite.onload=()=>redraw();
 function madeObjects(){const objs=(state?.outdoor_objects||state?.home?.outdoor_objects?.filter(o=>o.state.shared).map(o=>({site:o.site,parts:o.state.parts}))||[]).filter(o=>o.site===site&&o.parts?.length);for(const [i,o] of objs.entries()){const x=site==='pond:shore'?1190:1080,y=site==='pond:shore'?875:850,parts=o.parts,k=78;ctx.save();ctx.translate(x+(i%3)*125,y-Math.floor(i/3)*70);const pt=(x,y,z)=>[(x-y)*k*.85,(x+y)*k*.31-z*k];function face(p,c,d){ctx.beginPath();p.forEach((a,j)=>{const b=pt(...a);j?ctx.lineTo(...b):ctx.moveTo(...b)});ctx.closePath();ctx.fillStyle=c;ctx.fill();ctx.fillStyle=`rgba(25,33,23,${d+(1-(atmos?.light??1))*.4})`;ctx.fill();ctx.strokeStyle='rgba(45,43,30,.52)';ctx.lineWidth=1;ctx.stroke()}for(const p of [...parts].sort((a,b)=>a.at[0]+a.at[1]+a.at[2]-b.at[0]-b.at[1]-b.at[2])){const [x,y,z]=p.at,[w,d,h]=p.size,X=x+w,Y=y+d,Z=z+h;face([[x,Y,z],[X,Y,z],[X,Y,Z],[x,Y,Z]],p.color,.24);face([[X,y,z],[X,Y,z],[X,Y,Z],[X,y,Z]],p.color,.12);face([[x,y,Z],[X,y,Z],[X,Y,Z],[x,Y,Z]],p.color,0)}ctx.restore()}}
 function bear(){madeObjects();if(stale||document.hidden||performance.now()-residentVerified>=8500||!residentView?.active||!residentView.outdoors||residentView.site!==site||!bearSprite.complete||!bearSprite.naturalWidth)return;
  ctx.save();const pos=({'pond:shore':[800,890],'wetland:edge':[800,810],'woodland:edge':[790,785],'woodland:glade':[875,770],'home:cottage':[790,793],'home:workshop':[730,795],'home:greenhouse':[875,790],'meadow:dry_rise':[850,802]})[site]||[1085,740];ctx.translate(...pos);
@@ -276,7 +276,7 @@ window.addEventListener('pageshow',e=>{if(e.persisted)refreshResident();});
 setInterval(()=>{if(residentView&&performance.now()-residentVerified>=8500){clearResident();redraw();}},250);
 function redraw(){if(still){draw(0);bear()}}
 async function refresh(){if(busy)return;busy=true;const id=++requestId,here=site;try{const get=async p=>{let r=await fetch(p,{cache:'no-store'});if(!r.ok)throw Error(r.status);return r.json()};const [s,m,o]=await Promise.all([get('/api/now'),map||get('/api/map'),get('/api/observe?site='+encodeURIComponent(here))]);if(id!==requestId||site!==here)return;state=s;map=m;survey=o;stale=false;residentLabel();const min=s.minute;$('status').textContent=`Day ${s.day} · ${String(Math.floor(min/60)).padStart(2,'0')}:${String(min%60).padStart(2,'0')} · ${s.biosphere.season} · ${s.rain_mm?'rain':'no rain'}${s.tick!==o.tick?' · survey updating':''}`;redraw()}catch(e){stale=true;survey=null;residentEpoch++;clearResident();$('status').textContent='Connection interrupted · last available view';redraw()}finally{busy=false;if(site!==here)refresh()}}
-$('view').onchange=()=>{site=$('view').value;const closeLink=$('close-link');if(closeLink)closeLink.href=/^(woodland|pond|wetland):/.test(site)?'/close?site='+encodeURIComponent(site):'/close';survey=null;residentLabel();$('place').textContent=views.find(v=>v[0]===site)[1];refresh();redraw()};
+$('view').onchange=()=>{site=$('view').value;const closeLink=$('close-link');if(closeLink)closeLink.href=/^(woodland|pond|wetland):/.test(site)?'./close.html?site='+encodeURIComponent(site):'./close.html';survey=null;residentLabel();$('place').textContent=views.find(v=>v[0]===site)[1];refresh();redraw()};
 $('quiet').onclick=()=>{document.body.classList.add('quiet');$('restore').focus()};function restore(){document.body.classList.remove('quiet');$('quiet').focus()}$('restore').onclick=restore;document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('quiet'))restore()});
 function motionLabel(){$('motion').textContent=still?'Animate':'Still view';$('motion').setAttribute('aria-pressed',String(still))}motionLabel();$('motion').onclick=()=>{still=!still;motionLabel();redraw()};window.addEventListener('resize',redraw);
 // Quiet, opt-in synthetic sounds. Calls require an actual nearby singing observation.

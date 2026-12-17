@@ -23,7 +23,7 @@ function update(s){
  const forms=$('forms');forms.replaceChildren();
  if(!s.forms.length)forms.append(el('p','empty','No form is identifiable in this close look. Life may still be present.'));
  for(const v of s.forms){const card=el('div','form-card'),p=el('div'),a=el('a','',(labels[v.species]||title(v.species))+' · '+v.id);
-  a.href='/naturalist?species='+encodeURIComponent(v.species)+'&id='+encodeURIComponent(v.id);
+  a.href='./naturalist.html?species='+encodeURIComponent(v.species)+'&id='+encodeURIComponent(v.id);
   if(CloseArt.paths[sprite(v)]){const im=el('img');im.alt='';im.src=CloseArt.paths[sprite(v)];card.append(im);}
   p.append(a,el('span','',title(v.stage)+' · '+title(v.zone)));if(v.cue)p.append(el('span','cue',v.cue));
   card.append(p);forms.append(card);
@@ -48,5 +48,5 @@ async function refresh(){
  catch(e){if(seq===request)$('status').textContent='Patch unavailable. '+(scene?'Previous view held, not current.':'Try again shortly.')}
 }
 for(const [k,path] of Object.entries(CloseArt.paths)){const im=new Image();im.onload=()=>{assets[k]=im;if(still.checked)render(0)};im.onerror=()=>{failed++;if(scene)$('status').textContent='World tick '+scene.tick+' · Some painted layers unavailable.'};im.src=path;}
-select.addEventListener('change',()=>{history.replaceState(null,'','/close?site='+encodeURIComponent(select.value));$('status').textContent='Changing patch…';refresh()});
+select.addEventListener('change',()=>{history.replaceState(null,'','./close.html?site='+encodeURIComponent(select.value));$('status').textContent='Changing patch…';refresh()});
 still.addEventListener('change',motion);motion();refresh();setInterval(refresh,5000);

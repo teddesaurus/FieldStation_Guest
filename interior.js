@@ -5,7 +5,7 @@ const crops={studio:[0,0,W,H],hearth:[555,75,755,665],kitchen:[0,65,570,625],bed
 const assets={};let data=null,ready=false,stamp=0,inFlight=false,lastVerified=0,visibilityEpoch=0;
 const POLL_MS=5000, REQUEST_MS=3500, STALE_MS=8500;
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
-const load=(key,url)=>new Promise((resolve,reject)=>{let im=new Image();im.onload=()=>{assets[key]=im;resolve()};im.onerror=reject;im.src='/interior-art/'+url});
+const load=(key,url)=>new Promise((resolve,reject)=>{let im=new Image();im.onload=()=>{assets[key]=im;resolve()};im.onerror=reject;im.src='./interior-art/'+url});
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 const on=id=>Boolean(data?.available&&data.items.some(o=>o.id===id&&o.room==='studio'&&o.on));
 const box=(x,y,w,h,fill)=>{g.fillStyle=fill;g.fillRect(x,y,w,h)};

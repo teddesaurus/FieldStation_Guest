@@ -1,0 +1,2 @@
+'use strict';
+async function details(){try{const r=await fetch('/api/visit');if(!r.ok)throw Error('Unavailable');const d=await r.json();document.getElementById('status').textContent='Day '+d.day+' · Tick '+d.tick+' · '+d.clock;document.getElementById('details').textContent=JSON.stringify(d,null,2)}catch(e){document.getElementById('status').textContent='Session unavailable.'}}details();setInterval(details,5000);
