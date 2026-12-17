@@ -21,7 +21,7 @@ const TerrainArt=(()=>{
   for(let j=0;j<layers;j++){
    const depth=[175,112,72,42][j]||42,base=334+j*59,points=[];
    for(let i=0;i<=40;i++){
-    const t=i/40,x=t*width,angle=(bearing+(t-.5)*fov)*rad;
+    const t=i/40,x=t*width,angle=(bearing+(t-.5)*fov*viewHandedness(site))*rad;
     const z=loc?sample(loc.x+Math.sin(angle)*depth,loc.y+Math.cos(angle)*depth):null;
     const fallback=14*Math.sin(t*6.2+j*.9)+6*Math.sin(t*14+j);
     const relief=z===null||!Number.isFinite(loc?.z)?fallback:clamp((loc.z-z)*1.65,-37,37)+fallback*.25;
@@ -44,6 +44,7 @@ const TerrainArt=(()=>{
  }
  function groundProfile(width=1600){return curveProfile([[[0,580],[430,540],[620,580],[800,555]],[[800,555],[1120,550],[1420,583],[1600,560]]],width);}
  function shoreProfile(wet,width=1600){return curveProfile(wet?[[[0,642],[330,604],[535,590],[760,600]],[[760,600],[1120,573],[1400,606],[1600,646]]]:[[[0,690],[118,642],[390,587],[672,592]],[[672,592],[1100,562],[1435,614],[1600,674]]],width);}
+ function pondFrontProfile(width=1600){return curveProfile([[[0,813],[265,773],[440,885],[770,865]],[[770,865],[1110,844],[1390,795],[1600,762]]],width);}
  function profileY(points,x){
   if(!points.length)return 0;
   if(x<=points[0][0])return points[0][1];if(x>=points[points.length-1][0])return points[points.length-1][1];
@@ -84,10 +85,19 @@ const TerrainArt=(()=>{
    if(!visible)continue;
    const seed=((cx*73856093)^(cy*19349663))>>>0;
    // Height and floor anchors are illustrative, bounded to distant hills.
-   out.push({world:[x,y],x:v.x,y:clamp(492+(loc.z-z)*5+850/v.distance,455,585),height:clamp(3900/v.distance*(94/fov),25,130),distance:v.distance,seed});
+   out.push({world:[x,y],x:storyX(site,v.x,width),y:clamp(492+(loc.z-z)*5+850/v.distance,455,585),height:clamp(3900/v.distance*(94/fov),25,130),distance:v.distance,seed});
   }
   // Stable subset: canopy decline removes a suffix, not a fresh random forest.
   return out.sort((a,b)=>a.seed-b.seed);
+ }
+ // Small, distant plants near a tree's root belong to its background cel.
+ // Keep their screen positions unchanged, but prevent them from floating on bark.
+ function plantDepth(v,trees,understorey=false){
+  const [x,y,k]=v;let d=y-(understorey?36:0);
+  for(const [tx,ty,tk] of trees){
+   if(k<=tk*.27&&Math.abs(x-tx)<tk*.24&&y>=ty-45&&y<=ty+Math.min(24,tk*.09))d=Math.min(d,ty-.5);
+  }
+  return d;
  }
  function reflectionBands(height=900,axis=570,step=4){
   const result=[];
@@ -97,11 +107,11 @@ const TerrainArt=(()=>{
   return result;
  }
  // Shared exposure and camera convention; no world state is mutated.
- function atmosphere(alt,azimuth,bearing,raining,width=1600,height=900,fov=94){
+ function atmosphere(alt,azimuth,bearing,raining,width=1600,height=900,fov=94,handedness=1){
   alt=Number.isFinite(alt)?alt:-8;azimuth=Number.isFinite(azimuth)?azimuth:180;
   const day=clamp((alt+8)/28,0,1),twilight=clamp(1-Math.abs(alt-1)/15,0,1),rain=raining?1:0;
   const rgb=(a,b,t)=>`rgb(${a.map((v,i)=>Math.round(v+(b[i]-v)*clamp(t,0,1))).join(',')})`;
-  const project=o=>[width*(.5+(((o.azimuth-bearing+540)%360)-180)/fov),height*(.53-o.altitude/100)];
+  const project=o=>[width*(.5+handedness*(((o.azimuth-bearing+540)%360)-180)/fov),height*(.53-o.altitude/100)];
   const [sx,sy]=project({azimuth,altitude:alt});
   return {alt,day,twilight,rain,light:(.22+.78*day)*(1-rain*.25),sx,sy,dir:sx<width/2?-1:1,project,
    top:rgb([17,26,67],rain?[88,125,152]:[47,150,209],day),
@@ -110,13 +120,17 @@ const TerrainArt=(()=>{
  }
  // The hill looks toward the actual clearing, not due south away from it.
  function viewBearing(site){return site==='meadow:dry_rise'?203:site.startsWith('home:')||site==='woodland:glade'?0:180;}
+ // The illustrated hill uses the familiar cottage-left composition. The atlas
+ // retains the geographic coordinates; this is a storybook view convention.
+ function viewHandedness(site){return site==='meadow:dry_rise'?-1:1;}
+ function storyX(site,x,width=1600){return viewHandedness(site)<0?width-x:x;}
  function viewFov(site){return site==='meadow:dry_rise'?60:94;}
  function overlookBuildings(map,width=1600){
   const site='meadow:dry_rise',loc=map?.sites?.find(v=>v.id===site),fov=viewFov(site);
   return ['cottage','workshop'].flatMap(kind=>{const b=map?.sites?.find(v=>v.id==='home:'+kind);if(!b)return [];
    const v=bearingPoint(loc,b.x,b.y,viewBearing(site),width,fov);if(!v)return [];
    const k=clamp((kind==='cottage'?8500:5600)/v.distance*(94/fov)*(width/1600),35,160);
-   return [[v.x-k*.515,clamp(565+(loc.z-b.z)*4,565,620),k,kind,.30]];});
+   return [[storyX(site,v.x,width)-k*.515,clamp(565+(loc.z-b.z)*4,565,620),k,kind,.30]];});
  }
  // Depth-dependent perspective applied consistently to all ground anchors.
  function roomPoint(pos,rect,room,W=1648){
@@ -124,6 +138,6 @@ const TerrainArt=(()=>{
   const q=d/(1.16-.16*d),scale=(room==='attic'?105:119)+(room==='attic'?65:104)*q;
   return {x:W/2+(u-.5)*W*(.82+.13*q),y:(room==='attic'?650:620)+q*(room==='attic'?230:268),scale,d:q};
  }
- return {sampler,ridges,reflectionBands,bearingPoint,woodlandSlots,atmosphere,viewBearing,viewFov,overlookBuildings,roomPoint,groundProfile,shoreProfile,profileY,rootedTree};
+ return {sampler,ridges,reflectionBands,bearingPoint,woodlandSlots,atmosphere,viewBearing,viewFov,overlookBuildings,roomPoint,groundProfile,shoreProfile,pondFrontProfile,profileY,rootedTree,plantDepth,viewHandedness,storyX};
 })();
 if(typeof module!=='undefined')module.exports=TerrainArt;

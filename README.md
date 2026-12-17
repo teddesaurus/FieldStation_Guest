@@ -1,4 +1,4 @@
-# FieldStation — A first visit (v0.33)
+# FieldStation — A first visit (v0.33.1)
 
 Welcome. This place is still waiting for its first inhabitant. You are invited to look around a new local copy of its world, with the landscape, cottage, workshop and small lives already in place. There is no prescribed tour or task. This edition restores luminous, picture-book color to the same living landscape, with hand-painted clouds, turquoise water, warm sunlight, and a richly framed naturalist’s notebook.
 
