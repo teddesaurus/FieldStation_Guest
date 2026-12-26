@@ -41,7 +41,7 @@ const LandscapeArt=(()=>{
  }
  const litCache=new Map();let lastLight='',artRevision=0;
  const paintings=new Map(),groundKinds=['fern','grass','sedge','clover','goldenrod','forb'];
- const artFiles=[...['spring','summer','autumn','winter'].flatMap(s=>[['oak:'+s,'oak-'+s+'.webp'],['oak-tall:'+s,'oak-tall-'+s+'.webp']]),...groundKinds.map(k=>[k,k+'-painted.webp']),...['spring','tall','autumn','winter'].map(s=>['story:'+s,'oak-story-'+s+'.webp']),...['fern','grass','goldenrod','clover'].map(k=>['story:'+k,k+'-story.webp']),['cloud','cumulus-wonder.webp'],['pigment','ground-pigment-wonder.webp']];
+ const artFiles=[['arch','oak-arch.webp'],['archBare','oak-arch-winter.webp'],['floor','woodland-floor.webp'],['water','water-reverie.webp'],...['spring','summer','autumn','winter'].flatMap(s=>[['oak:'+s,'oak-'+s+'.webp'],['oak-tall:'+s,'oak-tall-'+s+'.webp']]),...groundKinds.map(k=>[k,k+'-painted.webp']),...['spring','tall','autumn','winter'].map(s=>['story:'+s,'oak-story-'+s+'.webp']),...['fern','grass','goldenrod','clover'].map(k=>['story:'+k,k+'-story.webp']),['cloud','cumulus-wonder.webp'],['cloudbank','cloudbank-reverie.webp'],['terrain','meadow-reverie.webp'],['pigment','ground-pigment-wonder.webp']];
  // The fixed source URLs contain no world identifiers or visitor-specific data.
  const ready=Promise.all(artFiles.map(([key,file])=>new Promise(resolve=>{
   if(typeof Image==='undefined'){resolve();return;}
@@ -83,7 +83,7 @@ const LandscapeArt=(()=>{
  function draw(g,season,kind,x,y,k,seed,atmos,depth=0){const c=cel(season,kind,seed),w=k*c.width/c.height;
   groundContact(g,kind,x,y,k,atmos,depth);
   const lightKey=[season,atmos.light,atmos.day,atmos.rain,atmos.haze.join(',')].join(':');if(lastLight!==lightKey){litCache.clear();lastLight=lightKey;}
-  const d=Math.round(Math.max(0,Math.min(1,depth))*4)/4,key=[kind,seed%4,d].join(':');if(!litCache.has(key)){const t=surface(c.width,c.height),q=t.getContext('2d');q.filter=`brightness(${.40+.66*atmos.light}) saturate(${.83+.49*atmos.day})`;q.drawImage(c,0,0);q.filter='none';q.globalCompositeOperation='source-atop';let wash=q.createLinearGradient(0,0,t.width*.75,t.height);wash.addColorStop(0,`rgba(255,231,138,${.17*atmos.day*(1-atmos.rain)})`);wash.addColorStop(.55,'rgba(170,219,142,0)');wash.addColorStop(1,`rgba(37,75,114,${.21*(.5+.5*atmos.day)})`);q.fillStyle=wash;q.fillRect(0,0,t.width,t.height);if(d){q.fillStyle=color(atmos.haze,0,d*.48);q.fillRect(0,0,t.width,t.height);}litCache.set(key,t);}
+  const d=Math.round(Math.max(0,Math.min(1,depth))*4)/4,key=[kind,seed%4,d].join(':');if(!litCache.has(key)){const t=surface(c.width,c.height),q=t.getContext('2d');q.filter=`brightness(${.40+.66*atmos.light}) saturate(${.86+.29*atmos.day})`;q.drawImage(c,0,0);q.filter='none';q.globalCompositeOperation='source-atop';let wash=q.createLinearGradient(0,0,t.width*.75,t.height);wash.addColorStop(0,`rgba(255,233,166,${.14*atmos.day*(1-atmos.rain)})`);wash.addColorStop(.55,'rgba(170,219,142,0)');wash.addColorStop(1,`rgba(34,68,99,${.30*(.5+.5*atmos.day)})`);q.fillStyle=wash;q.fillRect(0,0,t.width,t.height);if(d){q.fillStyle=color(atmos.haze,0,d*.48);q.fillRect(0,0,t.width,t.height);}litCache.set(key,t);}
   g.save();g.translate(x,y);if(seed%2)g.scale(-1,1);g.drawImage(litCache.get(key),-w/2,-k*(groundAnchors.get(c)??c.height)/c.height,w,k);g.restore();}
 
  // Architecture uses one common ground anchor. The cel has no mutable vegetation,
@@ -160,9 +160,20 @@ const LandscapeArt=(()=>{
   if(depth){g.globalAlpha=depth*.25;g.filter=`brightness(${.45+.62*atmos.light}) saturate(.35)`;g.drawImage(c,0,0);g.filter='none';}g.restore();
  }
  // Original transparent cumulus painting; projected weather still controls brightness and opacity.
- function cloud(g,x,y,w,h,a,seed){const im=paintings.get('cloud');if(!im)return false;
+ function cloud(g,x,y,w,h,a,seed,opacity=1){const im=paintings.get('cloud');if(!im)return false;
   if(a.day<=.06)return true;g.save();g.translate(x,y);if(seed%2)g.scale(-1,1);
-  g.globalAlpha=(a.rain?.46:.89)*(.24+.76*a.day);g.filter=`brightness(${a.rain?.72:.82+.20*a.light}) saturate(${a.rain?.46:.75+.25*a.day})`;
+  g.globalAlpha=opacity*(a.rain?.46:.89)*(.24+.76*a.day);g.filter=`brightness(${a.rain?.72:.82+.20*a.light}) saturate(${a.rain?.46:.75+.25*a.day})`;
+  g.drawImage(im,-w/2,-h/2,w,h);g.restore();return true;
+ }
+ // One large original painterly cloud bank rather than four identical puffs.
+ // The partially transparent margins are part of the painting. Lighting,
+ // opacity and placement are illustrative, driven only by the actual sky.
+ function cloudbank(g,x,y,w,h,a,flip=false,opacity=1){
+  const im=paintings.get('cloudbank');if(!im)return false;
+  if(a.day<=.035)return true;
+  g.save();g.translate(x,y);if(flip)g.scale(-1,1);
+  g.globalAlpha=opacity*(a.rain?.65:.93)*(.18+.82*a.day);
+  g.filter=`brightness(${a.rain?.63+.18*a.day:.62+.42*a.day}) saturate(${a.rain?.42:.75+.28*a.twilight})`;
   g.drawImage(im,-w/2,-h/2,w,h);g.restore();return true;
  }
  // Neutral gouache underpainting. Callers clip it to mapped/illustrative relief;
@@ -171,8 +182,61 @@ const LandscapeArt=(()=>{
  function pigment(g,x,y,w,h,a,strength=.65){const im=paintings.get('pigment');if(!im)return;
   g.save();g.globalCompositeOperation='soft-light';g.globalAlpha=strength*(.35+.65*a.day);g.filter='saturate(.25) contrast(1.16)';g.drawImage(im,x,y,w,h);g.restore();
  }
+ // Original abstract ground pigment: never a baked map or plant census.
+ // Spring/summer receive chromatic paint; autumn gets a warmer hue, winter
+ // gets luminosity-only underpainting so the seasonal base remains dominant.
+ // The caller clips every mark to its existing terrain or soil silhouette.
+ function terrainPaint(g,x,y,w,h,a,season,strength=1){
+  const im=paintings.get('terrain');if(!im)return false;
+  g.save();
+  const dormant=season==='winter',autumn=season==='autumn';
+  g.globalAlpha=strength*(dormant?.72:.79);
+  if(dormant){
+   g.globalCompositeOperation='soft-light';
+   g.filter='grayscale(1) contrast(1.22)';
+  }else{
+   g.filter=`brightness(${.36+.68*a.light}) saturate(${a.rain?.57:autumn?.73:.82+.12*a.day})${autumn?' hue-rotate(-33deg)':''}`;
+  }
+  g.drawImage(im,x,y,w,h);g.restore();return true;
+ }
  // A continuous north-facing illustrative view for the cottage glass.
- function windowVista(scene,season,raining){
+ // Only the simulated clock advances these layers. No per-frame drift or new weather state.
+ function cloudPlan(minute,day,rain){
+  const time=(day-1)*1440+minute;
+  const wave=.5+.5*Math.cos((minute-810)*Math.PI/360+.44*Math.sin(time*Math.PI/3600));
+  return {bank:rain?.95:.04+.94*wave*wave,drift:Math.sin(time*Math.PI/720)*115,
+          lift:24*Math.sin(time*Math.PI/360)};
+ }
+ function skyPaint(g,a,minute=720,day=1,box=[800,120,1700,480],flip=false){
+  const [x,y,w,h]=box,plan=cloudPlan(minute,day,a.rain);
+  const bank=paintings.has('cloudbank'),puffs=paintings.has('cloud');
+  if(!bank&&!puffs)return false;
+  const weight=puffs?plan.bank:1;
+  if(bank)cloudbank(g,x+plan.drift,y+plan.lift,w,h,a,flip,weight);
+  if(puffs){
+   const opacity=bank?1-.92*weight:1;
+   for(const [i,[cx,cy,cw,ch]] of [[145,112,365,140],[531,195,456,170],[1020,84,570,222],[1480,155,410,153]].entries()){
+    cloud(g,cx+plan.drift*(.65+.13*i),cy+plan.lift*Math.cos(i),cw,ch,a,i,opacity);
+   }
+  }
+  return true;
+ }
+ function arch(g,x,y,k,right,season,a){
+  const im=paintings.get(season==='winter'?'archBare':'arch');
+  if(!im)return false;
+  g.save();g.translate(x,y);g.scale(right?-1:1,1);
+  const hue=season==='autumn'?-45:season==='summer'?9:0;
+  g.filter=`brightness(${.29+.71*a.light}) saturate(${a.rain?.72:1.04}) hue-rotate(${hue}deg)`;
+  const w=k*1.5;
+  g.drawImage(im,-.226*w,-.97*k,w,k);g.restore();return true;
+ }
+ function surfaceWash(g,kind,y,a,season,amount){
+  const im=paintings.get(kind);if(!im||!amount)return;
+  g.save();g.globalAlpha=amount;
+  g.filter=`brightness(${.27+.77*a.light}) saturate(${season==='winter'?.28:a.rain?.58:.94})`;
+  g.drawImage(im,0,y,1600,900-y);g.restore();
+ }
+ function windowVista(scene,season,raining,minute=720,day=1){
   const W=1000,H=420,c=surface(W,H),g=c.getContext('2d'),sun=scene.sun;
   const a=TerrainArt.atmosphere(sun.altitude,sun.azimuth,0,raining,W,H);
   const palette=palettes[season]||palettes.spring;
@@ -180,9 +244,9 @@ const LandscapeArt=(()=>{
   let bg=g.createLinearGradient(0,0,0,H*.68);bg.addColorStop(0,a.top);bg.addColorStop(1,a.horizon);g.fillStyle=bg;g.fillRect(0,0,W,H);
   if(a.alt>0&&a.sx>=0&&a.sx<=W&&!a.rain){let glow=g.createRadialGradient(a.sx,a.sy,0,a.sx,a.sy,65);glow.addColorStop(0,'#fff0b7aa');glow.addColorStop(1,'#fff0b700');g.fillStyle=glow;g.fillRect(a.sx-65,a.sy-65,130,130);}
   const bands=TerrainArt.ridges(scene.map,'home:cottage',0,W,4);
-  bands.forEach((points,j)=>{g.beginPath();g.moveTo(0,H);for(const [x,y] of points)g.lineTo(x,y*.58);g.lineTo(W,H);g.closePath();let gr=g.createLinearGradient(0,(334+j*59)*.58,0,H);gr.addColorStop(0,shade(palette[2],.67-j*.16));gr.addColorStop(1,shade(palette[1],.43-j*.12));g.fillStyle=gr;g.fill();g.save();g.clip();pigment(g,0,(334+j*59)*.58,W,H-(334+j*59)*.58+40,a,.38+j*.06);g.restore()});
+  bands.forEach((points,j)=>{g.beginPath();g.moveTo(0,H);for(const [x,y] of points)g.lineTo(x,y*.58);g.lineTo(W,H);g.closePath();let gr=g.createLinearGradient(0,(334+j*59)*.58,0,H);gr.addColorStop(0,shade(palette[2],.67-j*.16));gr.addColorStop(1,shade(palette[1],.43-j*.12));g.fillStyle=gr;g.fill();g.save();g.clip();pigment(g,0,(334+j*59)*.58,W,H-(334+j*59)*.58+40,a,.38+j*.06);if(j===bands.length-1)terrainPaint(g,0,(334+j*59)*.58-24,W,H-(334+j*59)*.58+24,a,season,.42);g.restore()});
   // Fine ground pigment and soft cloud forms establish distance without invented plants.
-  const brush=rng(9024);for(let i=0;i<5;i++){const x=brush()*W,y=25+brush()*105,r=38+brush()*75;
+  const brush=rng(9024);g.save();g.scale(W/1600,.58);const painted=skyPaint(g,a,minute,day,[680,125,1600,480],false);g.restore();if(!painted)for(let i=0;i<5;i++){const x=brush()*W,y=25+brush()*105,r=38+brush()*75;
    if(cloud(g,x,y,r*3.4,r*1.25,a,i))continue;
    if(a.day>.1){const cloud=g.createRadialGradient(x,y,0,x,y,r);cloud.addColorStop(0,`rgba(243,239,215,${.22*a.day})`);cloud.addColorStop(1,'rgba(243,239,215,0)');g.save();g.translate(x,y);g.scale(1,.32);g.translate(-x,-y);g.fillStyle=cloud;g.fillRect(x-r,y-r,2*r,2*r);g.restore();}}
   for(let i=0;i<2200;i++){let y=275+brush()*145,x=brush()*W,q=(y-275)/145;dab(g,x,y,1+brush()*6*q,.3+brush()*1.3*q,0,i%2?'rgba(235,224,170,.12)':'rgba(29,61,40,.12)');}
@@ -192,5 +256,5 @@ const LandscapeArt=(()=>{
   const r=rng(5561);for(let i=0;i<Math.min(100,scene.fern_count*6);i++){let x=r()*W,y=338+r()*85;if(x>245&&x<755&&r()>.38)continue;draw(g,season,'fern',x,y,24+(y-338)*.85,i,a,.1);}
   return c;
  }
- return Object.freeze({draw,cel,architecture,buildingCel,cloud,pigment,windowVista,ready,revision:()=>artRevision});
+ return Object.freeze({cloudPlan,skyPaint,arch,surfaceWash,draw,cel,architecture,buildingCel,cloud,cloudbank,pigment,terrainPaint,windowVista,ready,revision:()=>artRevision});
 })();

@@ -26,7 +26,7 @@ function roomPoint(pos,room){return TerrainArt.roomPoint(pos,data.rooms[room],ro
 const glass=[[[210,207,140,108],[364,207,127,108],[210,327,140,116],[364,327,127,116]],[[1148,207,133,108],[1295,207,132,108],[1148,327,133,116],[1295,327,132,116]]];
 let vistaKey='',vista=null;
 function panorama(room){
- const scene=data.window_landscape;if(scene){const key=JSON.stringify([scene.map.version,data.season,data.rain,scene.canopy,scene.oak_count,scene.fern_count,scene.sun,LandscapeArt.revision()]);if(key!==vistaKey){vista=LandscapeArt.windowVista(scene,data.season,data.rain);vistaKey=key}}
+ const scene=data.window_landscape;if(scene){const key=JSON.stringify([data.day,data.minute,scene.map.version,data.season,data.rain,scene.canopy,scene.oak_count,scene.fern_count,scene.sun,LandscapeArt.revision()]);if(key!==vistaKey){vista=LandscapeArt.windowVista(scene,data.season,data.rain,data.minute,data.day);vistaKey=key}}
  const im=scene?vista:assets.panorama;if(!im)return;
  const groups=room==='attic'?[[[698,225,116,123],[831,225,116,123],[698,366,116,121],[831,366,116,121]]]:glass;
  for(let i=0;i<groups.length;i++){const group=groups[i],left=group[0][0],top=group[0][1],right=group[1][0]+group[1][2],bottom=group[2][1]+group[2][3];
