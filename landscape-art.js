@@ -41,7 +41,7 @@ const LandscapeArt=(()=>{
  }
  const litCache=new Map();let lastLight='',artRevision=0;
  const paintings=new Map(),groundKinds=['fern','grass','sedge','clover','goldenrod','forb'];
- const artFiles=[['arch','oak-arch.webp'],['archBare','oak-arch-winter.webp'],['floor','woodland-floor.webp'],['water','water-reverie.webp'],...['spring','summer','autumn','winter'].flatMap(s=>[['oak:'+s,'oak-'+s+'.webp'],['oak-tall:'+s,'oak-tall-'+s+'.webp']]),...groundKinds.map(k=>[k,k+'-painted.webp']),...['spring','tall','autumn','winter'].map(s=>['story:'+s,'oak-story-'+s+'.webp']),...['fern','grass','goldenrod','clover'].map(k=>['story:'+k,k+'-story.webp']),['cloud','cumulus-wonder.webp'],['cloudbank','cloudbank-reverie.webp'],['terrain','meadow-reverie.webp'],['pigment','ground-pigment-wonder.webp']];
+ const artFiles=[['workshop','workshop-reverie.webp'],['cottage','cottage-reverie.webp'],['arch','oak-arch.webp'],['archBare','oak-arch-winter.webp'],['floor','woodland-floor.webp'],['water','water-reverie.webp'],...['spring','summer','autumn','winter'].flatMap(s=>[['oak:'+s,'oak-'+s+'.webp'],['oak-tall:'+s,'oak-tall-'+s+'.webp']]),...groundKinds.map(k=>[k,k+'-painted.webp']),...['spring','tall','autumn','winter'].map(s=>['story:'+s,'oak-story-'+s+'.webp']),...['fern','grass','goldenrod','clover'].map(k=>['story:'+k,k+'-story.webp']),['cloud','cumulus-wonder.webp'],['cloudbank','cloudbank-reverie.webp'],['terrain','meadow-reverie.webp'],['pigment','ground-pigment-wonder.webp']];
  // The fixed source URLs contain no world identifiers or visitor-specific data.
  const ready=Promise.all(artFiles.map(([key,file])=>new Promise(resolve=>{
   if(typeof Image==='undefined'){resolve();return;}
@@ -151,6 +151,23 @@ const LandscapeArt=(()=>{
   architectureCache.set(kind,c);return c;
  }
  function architecture(g,kind,x,y,k,atmos,depth=0,lit=false){
+  const shop=kind==='workshop',house=(shop||kind==='cottage')&&paintings.get(kind);
+  if(house){
+   // Align the threshold with the same door anchor at every distance.
+   const w=k*(shop?1.13:1.29),h=w*house.height/house.width;
+   g.save();g.translate(x+.5*k-(shop?.50:.477)*w,y-(shop?.988:.966)*h);g.scale(w,h);
+   g.filter=`brightness(${.33+.70*atmos.light}) saturate(${.66+.31*atmos.day})`;
+   g.drawImage(house,0,0,1,1);g.filter='none';
+   if(lit&&atmos.day<.65){
+    g.globalCompositeOperation='screen';g.globalAlpha=1-atmos.day/.65;
+    for(const [cx,cy,r] of shop?[[.19,.71,.10],[.808,.71,.10]]:[[.247,.70,.106],[.707,.70,.106],[.482,.343,.047]]){
+     const glow=g.createRadialGradient(cx,cy,0,cx,cy,r);
+     glow.addColorStop(0,'#ffda88');glow.addColorStop(.58,'#ed933d');glow.addColorStop(1,'rgba(251,161,42,0)');
+     g.fillStyle=glow;g.fillRect(cx-r,cy-r,r*2,r*2);
+    }
+   }
+   g.restore();return true;
+  }
   const c=buildingCel(kind);const scale=k/400;g.save();g.translate(x-72*scale,y-600*scale);g.scale(scale,scale);
   g.filter=`brightness(${.39+.65*atmos.light}) saturate(${.8+.43*atmos.day})`;g.drawImage(c,0,0);g.filter='none';
   // Only the local full-state projection can supply fixture information. No public

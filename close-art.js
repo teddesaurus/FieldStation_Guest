@@ -1,7 +1,7 @@
 /* Pure painter. Scene coordinates are representative, not organism measurements. */
 (function(g){
 'use strict';
-const ROOT='./close-art/', names=['floor','bank','trunk','leaf','seedling','fungus','worm','deadwood','mouse','pondweed','frog','snail','dragonfly','nymph','sedge'];
+const ROOT='./close-art/', names=['floor','bank','meadow','trunk','leaf','seedling','fungus','worm','deadwood','mouse','pondweed','frog','snail','dragonfly','nymph','sedge'];
 const paths=Object.fromEntries(names.map(n=>[n,ROOT+n+'.webp']));
 for(const n of ['fern','grass','clover','goldenrod'])paths[n]='./landscape-art/'+n+'-story.webp';
 for(const n of ['spring','summer','autumn','winter'])paths['oak-'+n]='./landscape-art/oak-story-'+(['spring','summer'].includes(n)?'tall':n)+'.webp';
@@ -23,7 +23,15 @@ function sprite(c,im,x,y,w,angle=0,alpha=1,shadow=true,flatten=1){
 function draw(c,s,A,t=0){
  const W=1280,H=800,water=s.surface==='water',o=s.conditions,night=s.period==='night',twilight=['dawn','dusk'].includes(s.period);
  c.clearRect(0,0,W,H);c.fillStyle=water?'#397d91':'#7e654d';c.fillRect(0,0,W,H);
- const bg=A[water?'bank':'floor'];if(bg&&bg.width){c.save();c.filter=water?'saturate(1.42) contrast(1.05)':'saturate(1.25) contrast(1.045)';c.drawImage(bg,0,0,W,H);c.restore();}
+ const garden=s.site.startsWith('garden:'),open=garden||s.site.startsWith('meadow:');
+ const bg=A[water?'bank':open?'meadow':'floor'];
+ if(bg&&bg.width){
+  c.save();
+  const zoom=1+hash(s.site)*.17;
+  if(hash('aspect'+s.site)>.5){c.translate(W,0);c.scale(-1,1)}
+  c.filter=garden?'hue-rotate(18deg) brightness(.87)':o.rain_mm>0?'saturate(.75) brightness(.75)':'saturate(.94)';
+  c.drawImage(bg,-(zoom-1)*W*hash('crop'+s.site),-(zoom-1)*H*.56,W*zoom,H*zoom);c.restore();
+ }
  // Reflect actual moisture; the painted backdrop is always a generic surface.
  c.fillStyle=water?'rgba(87,83,41,'+(1-clamp(o.clarity))*.34+')':'rgba(44,51,34,'+clamp((o.relative_moisture-.3)*.24,0,.24)+')';c.fillRect(0,0,W,H);
  // A painter's reflected sky and scattered light pools, not observations of new organisms.
@@ -35,10 +43,10 @@ function draw(c,s,A,t=0){
  }
  // Fixed visual substrate, limited by habitat-level litter (not a leaf census).
  if(!water&&s.litter_mass>0){
-  const n=Math.min(22,Math.max(1,Math.round(10+s.litter_mass*7)));
+  const n=Math.min(open?7:18,Math.max(1,Math.round(5+s.litter_mass*6)));
   for(let i=0;i<n;i++){
    const x=35+hash(s.site+'leaf'+i)*1210,y=290+hash(i+'leafy'+s.site)*510;
-   sprite(c,A.leaf,x,y,42+hash(i+'size')*98+(y-280)*.10,(hash(i+'angle')-.5)*2.8,.84,true,.62);
+   sprite(c,A.leaf,x,y,29+hash(i+'size')*65+(y-280)*.10,(hash(i+'angle')-.5)*2.8,.84,true,.62);
   }
  }
  if(!water){
@@ -49,7 +57,7 @@ function draw(c,s,A,t=0){
  if(water){
   c.save();c.beginPath();c.moveTo(0,0);c.lineTo(W,0);c.lineTo(W,590);c.quadraticCurveTo(640,690,0,490);c.closePath();c.clip();
   for(const {o:v,p:[x,y]} of records.filter(r=>r.o.zone==='water')){
-   const k=key(v),w=k==='pondweed'?135+y*.13:k==='nymph'?65:80;sprite(c,A[k],x,y,w,(hash(v.id+'a')-.5)*.35,.45+clamp(o.clarity)*.37,false);
+   const k=key(v),w=k==='pondweed'?175+y*.16:k==='nymph'?92:112;sprite(c,A[k],x,y,w,(hash(v.id+'a')-.5)*.35,.45+clamp(o.clarity)*.37,false);
   }
   c.fillStyle='rgba(70,115,111,'+(.17+(1-clamp(o.clarity))*.24)+')';c.fillRect(0,0,W,H);c.restore();
  }
@@ -64,11 +72,11 @@ function draw(c,s,A,t=0){
   // A representative sample of forms keeps a crowded population from becoming a collage.
   if(counts[k]>5)continue;
   const widths={seedling:125,fern:205,grass:160,clover:120,goldenrod:150,sedge:200,fungus:155,worm:115,mouse:150,frog:150,dragonfly:135};
-  let w=(widths[k]||120)*(0.78+0.24*hash(v.id+'scale'))*(.82+y/1900);
+  let w=(widths[k]||120)*(1.04+0.30*hash(v.id+'scale'))*(.82+y/1900);
   let bob=v.zone==='air'&&t?Math.sin(t*.0015+hash(v.id)*7)*9:0;
   let yy=y+bob;
   if(k==='fungus'&&!water){yy=315+hash(v.id+'mushroom')*100; /* representative forms beside the painted woody substrate */}
-  sprite(c,A[k],k==='fungus'&&!water?1060+hash(v.id+'fungusx')*160:x,yy,w,(hash(v.id+'a')-.5)*(v.zone==='air'?.6:.17),.97,v.zone!=='air');
+  sprite(c,A[k],k==='fungus'&&!water?990+hash(v.id+'fungusx')*140:x,yy,w,(hash(v.id+'a')-.5)*(v.zone==='air'?.6:.17),.97,v.zone!=='air');
  }
  if(water){
   const rain=o.rain_mm>0;c.save();c.lineWidth=1.3;
